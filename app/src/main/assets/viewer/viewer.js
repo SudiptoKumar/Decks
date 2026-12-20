@@ -324,6 +324,8 @@ function openExportPanel() {
   }
   updateExportSelection();
   $('export-progress').textContent = '';
+  exportPercentShown = 0;
+  $('export-progress-percent').textContent = '0%';
   $('export-progress-wrap').classList.add('hidden');
   $('export-progress-wrap').classList.remove('is-done', 'is-error');
   $('export-panel').classList.remove('hidden');
@@ -353,16 +355,36 @@ function findRenderedSlide(index) {
 /* Export progress: sheet bar (done/error state + fallback) mirrored to the
    native opaque overlay that covers the WebView while slides are captured,
    so the capture stage is never visible and nothing flickers. */
+let exportPercentShown = 0;
+let exportPercentFrame = 0;
 function setExportProgress(state, position, total, message) {
   const percent = total > 0 ? Math.max(0, Math.min(100, Math.round((position / total) * 100))) : 0;
+  const target = state === 'done' ? 100 : percent;
   const wrap = $('export-progress-wrap');
   wrap.classList.remove('hidden', 'is-done', 'is-error');
   if (state === 'done') wrap.classList.add('is-done');
   if (state === 'error') wrap.classList.add('is-error');
-  $('export-progress-format').textContent = exportFormat.toUpperCase();
-  $('export-progress-percent').textContent = `${state === 'done' ? 100 : percent}%`;
-  $('export-progress-fill').style.transform = `scaleX(${state === 'done' ? 1 : percent / 100})`;
-  $('export-progress-bar').setAttribute('aria-valuenow', String(state === 'done' ? 100 : percent));
+  $('export-progress-fill').style.transform = `scaleX(${target / 100})`;
+  $('export-progress-bar').setAttribute('aria-valuenow', String(target));
+  // Count the percent up fast between slide steps; the target is the slide
+  // currently rendering, so the count never runs ahead of real progress.
+  cancelAnimationFrame(exportPercentFrame);
+  const from = exportPercentShown;
+  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (reduced || target <= from) {
+    exportPercentShown = target;
+    $('export-progress-percent').textContent = `${target}%`;
+  } else {
+    const started = performance.now();
+    const tick = (now) => {
+      const t = Math.min(1, (now - started) / 320);
+      const eased = 1 - (1 - t) * (1 - t);
+      exportPercentShown = Math.round(from + (target - from) * eased);
+      $('export-progress-percent').textContent = `${exportPercentShown}%`;
+      if (t < 1) exportPercentFrame = requestAnimationFrame(tick);
+    };
+    exportPercentFrame = requestAnimationFrame(tick);
+  }
   if (message !== undefined) $('export-progress').textContent = message;
   return percent;
 }
@@ -535,7 +557,7 @@ async function exportSelected() {
     for (let position = 0; position < indexes.length; position++) {
       const index = indexes[position];
       if (nativeExportOverlay('isExportCancelled') === true) { cancelled = true; break; }
-      const message = `Rendering slide ${index + 1} of ${slideCount}…`;
+      const message = `Exporting ${exportFormat.toUpperCase()} · slide ${index + 1} of ${slideCount}`;
       setExportProgress('working', position + 1, total, message);
       nativeExportOverlay('updateExportProgress', position + 1, total, message);
       await activeViewer.goToSlide(index, {behavior:'instant', block:'start'});

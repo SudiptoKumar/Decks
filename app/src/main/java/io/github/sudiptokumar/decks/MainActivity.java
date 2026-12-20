@@ -22,9 +22,6 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 import android.util.Base64;
 import android.animation.ValueAnimator;
-import android.graphics.LinearGradient;
-import android.graphics.Shader;
-import android.graphics.drawable.GradientDrawable;
 import android.provider.Settings;
 import android.view.Gravity;
 import android.view.View;
@@ -74,11 +71,12 @@ public class MainActivity extends AppCompatActivity {
     private FrameLayout rootLayout;
     private LinearLayout exportOverlay;
     private ExportProgressView exportBar;
-    private TextView exportTitle;
     private TextView exportPercent;
     private TextView exportMessage;
-    private TextView exportFormatLabel;
     private Button exportActionButton;
+    private Boolean exportOverlayLight;
+    private int exportPercentShown = 0;
+    private ValueAnimator exportPercentAnimator;
     private volatile boolean exportCancelled = false;
     private volatile boolean exportOverlayDone = false;
     private File activeDocument;
@@ -375,11 +373,11 @@ public class MainActivity extends AppCompatActivity {
             exportOverlayDone = false;
             runOnUiThread(() -> {
                 ensureExportOverlay();
-                exportTitle.setText("Exporting " + format);
-                exportFormatLabel.setText(format);
+                if (exportPercentAnimator != null) exportPercentAnimator.cancel();
+                exportPercentShown = 0;
                 exportPercent.setText("0%");
-                exportMessage.setText("Preparing " + format + " export\u2026");
-                exportActionButton.setText("Cancel export");
+                exportMessage.setText("Exporting " + format + "\u2026");
+                exportActionButton.setText("Cancel");
                 styleExportButton(false);
                 exportBar.setProgress(0f, 0);
                 exportOverlay.setVisibility(View.VISIBLE);
@@ -394,7 +392,7 @@ public class MainActivity extends AppCompatActivity {
             runOnUiThread(() -> {
                 if (exportOverlay == null) return;
                 int percent = total > 0 ? Math.round(position * 100f / total) : 0;
-                exportPercent.setText(percent + "%");
+                animateExportPercent(percent);
                 exportMessage.setText(message);
                 exportBar.setProgress(total > 0 ? position / (float) total : 0f, 0);
             });
@@ -406,8 +404,7 @@ public class MainActivity extends AppCompatActivity {
             exportOverlayDone = true;
             runOnUiThread(() -> {
                 if (exportOverlay == null) return;
-                exportTitle.setText(success ? "\u2713 Done" : "Export stopped");
-                if (success) exportPercent.setText("100%");
+                if (success) animateExportPercent(100);
                 exportMessage.setText(message);
                 exportActionButton.setText("Close");
                 styleExportButton(true);
@@ -723,107 +720,102 @@ public class MainActivity extends AppCompatActivity {
     }
 
     /**
-     * Builds (once) the native opaque export-progress overlay. It sits above
-     * the WebView in the Android view hierarchy, so slide capture underneath
-     * it is never visible, while WebView.draw() still renders the slide into
-     * the capture bitmap exactly as before.
+     * Counts the percent up fast to the current target. The target is the
+     * slide currently being rendered, so the count never runs ahead of real
+     * export progress; it only interpolates between slide steps.
+     */
+    private void animateExportPercent(int target) {
+        if (exportPercent == null) return;
+        if (exportPercentAnimator != null) exportPercentAnimator.cancel();
+        if (reducedMotion() || target <= exportPercentShown) {
+            exportPercentShown = target;
+            exportPercent.setText(target + "%");
+            return;
+        }
+        exportPercentAnimator = ValueAnimator.ofInt(exportPercentShown, target);
+        exportPercentAnimator.setDuration(320);
+        exportPercentAnimator.setInterpolator(new DecelerateInterpolator());
+        exportPercentAnimator.addUpdateListener(animation -> {
+            exportPercentShown = (Integer) animation.getAnimatedValue();
+            if (exportPercent != null) exportPercent.setText(exportPercentShown + "%");
+        });
+        exportPercentAnimator.start();
+    }
+
+    /**
+     * Builds the native opaque export cover. It sits above the WebView in the
+     * Android view hierarchy, so slide capture underneath it is never visible,
+     * while WebView.draw() still renders the slide into the capture bitmap
+     * exactly as before. The cover itself is deliberately minimal, per Karn:
+     * one slim loading line in the upper area with the percent after the end
+     * of the line ("----------- 99%"), a small caption and a text Cancel.
+     * No card, no title, no big percent.
      */
     private void ensureExportOverlay() {
-        if (exportOverlay != null) return;
         boolean light = "light".equals(getPreferences(MODE_PRIVATE).getString("theme", "dark"));
+        if (exportOverlay != null && exportOverlayLight != null && exportOverlayLight == light) return;
+        if (exportOverlay != null) rootLayout.removeView(exportOverlay);
+        exportOverlayLight = light;
         int bg = light ? Color.rgb(242, 239, 229) : Color.rgb(25, 27, 23);
-        int panel = light ? Color.rgb(251, 249, 241) : Color.rgb(34, 37, 31);
         int text = light ? Color.rgb(39, 41, 32) : Color.rgb(241, 238, 228);
         int muted = light ? Color.rgb(105, 109, 96) : Color.rgb(180, 181, 168);
-        int accent = light ? Color.rgb(185, 82, 48) : Color.rgb(226, 139, 100);
-        int line = light ? Color.rgb(209, 203, 187) : Color.rgb(65, 70, 59);
 
         exportOverlay = new LinearLayout(this);
         exportOverlay.setOrientation(LinearLayout.VERTICAL);
-        exportOverlay.setGravity(Gravity.CENTER);
+        exportOverlay.setGravity(Gravity.TOP);
         exportOverlay.setBackgroundColor(bg);
-        exportOverlay.setPadding(dp(24), dp(24), dp(24), dp(24));
+        // Upper area, level with where the viewer header / Export button sits.
+        exportOverlay.setPadding(dp(20), dp(76), dp(20), dp(24));
         exportOverlay.setClickable(true);
         exportOverlay.setFocusable(true);
         exportOverlay.setVisibility(View.GONE);
 
-        LinearLayout card = new LinearLayout(this);
-        card.setOrientation(LinearLayout.VERTICAL);
-        card.setPadding(dp(22), dp(22), dp(22), dp(22));
-        GradientDrawable cardBg = new GradientDrawable();
-        cardBg.setColor(panel);
-        cardBg.setCornerRadius(dp(14));
-        cardBg.setStroke(dp(1), line);
-        card.setBackground(cardBg);
-
-        TextView eyebrow = new TextView(this);
-        eyebrow.setText("DECKS / EXPORT");
-        eyebrow.setTextColor(accent);
-        eyebrow.setTextSize(10);
-        eyebrow.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
-        eyebrow.setLetterSpacing(0.14f);
-        card.addView(eyebrow);
-
-        exportTitle = new TextView(this);
-        exportTitle.setText("Exporting");
-        exportTitle.setTextColor(text);
-        exportTitle.setTextSize(24);
-        exportTitle.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
-        LinearLayout.LayoutParams titleParams = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        titleParams.topMargin = dp(8);
-        card.addView(exportTitle, titleParams);
-
-        LinearLayout headRow = new LinearLayout(this);
-        headRow.setOrientation(LinearLayout.HORIZONTAL);
-        headRow.setGravity(Gravity.BOTTOM);
-        LinearLayout.LayoutParams headParams = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        headParams.topMargin = dp(18);
-        exportFormatLabel = new TextView(this);
-        exportFormatLabel.setTextColor(accent);
-        exportFormatLabel.setTextSize(11);
-        exportFormatLabel.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
-        exportFormatLabel.setLetterSpacing(0.14f);
-        headRow.addView(exportFormatLabel, new LinearLayout.LayoutParams(
-                0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        // The one element that matters: slim line, then percent after its end.
+        LinearLayout barRow = new LinearLayout(this);
+        barRow.setOrientation(LinearLayout.HORIZONTAL);
+        barRow.setGravity(Gravity.CENTER_VERTICAL);
+        exportBar = new ExportProgressView(this, light);
+        barRow.addView(exportBar, new LinearLayout.LayoutParams(
+                0, dp(5), 1f));
         exportPercent = new TextView(this);
         exportPercent.setText("0%");
         exportPercent.setTextColor(text);
-        exportPercent.setTextSize(36);
+        exportPercent.setTextSize(14);
         exportPercent.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
-        headRow.addView(exportPercent);
-        card.addView(headRow, headParams);
-
-        exportBar = new ExportProgressView(this, light);
-        LinearLayout.LayoutParams barParams = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, dp(14));
-        barParams.topMargin = dp(10);
-        card.addView(exportBar, barParams);
+        exportPercent.setFontFeatureSettings("tnum");
+        exportPercent.setGravity(Gravity.END);
+        LinearLayout.LayoutParams percentParams = new LinearLayout.LayoutParams(
+                dp(52), LinearLayout.LayoutParams.WRAP_CONTENT);
+        percentParams.leftMargin = dp(10);
+        barRow.addView(exportPercent, percentParams);
+        exportOverlay.addView(barRow, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
 
         exportMessage = new TextView(this);
         exportMessage.setTextColor(muted);
-        exportMessage.setTextSize(13);
+        exportMessage.setTextSize(12);
         LinearLayout.LayoutParams messageParams = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        messageParams.topMargin = dp(12);
-        card.addView(exportMessage, messageParams);
+        messageParams.topMargin = dp(10);
+        exportOverlay.addView(exportMessage, messageParams);
 
         exportActionButton = new Button(this);
         exportActionButton.setAllCaps(false);
-        exportActionButton.setTextSize(14);
-        exportActionButton.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+        exportActionButton.setTextSize(13);
+        exportActionButton.setBackgroundColor(Color.TRANSPARENT);
+        exportActionButton.setPadding(dp(8), 0, 0, 0);
+        exportActionButton.setMinHeight(0);
+        exportActionButton.setMinimumHeight(0);
         LinearLayout.LayoutParams buttonParams = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, dp(50));
-        buttonParams.topMargin = dp(20);
+                LinearLayout.LayoutParams.WRAP_CONTENT, dp(40));
+        buttonParams.gravity = Gravity.END;
+        buttonParams.topMargin = dp(4);
         exportActionButton.setOnClickListener(view -> {
             if (exportOverlayDone) closeExportOverlay();
             else requestExportCancel();
         });
-        card.addView(exportActionButton, buttonParams);
+        exportOverlay.addView(exportActionButton, buttonParams);
 
-        exportOverlay.addView(card, new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
         rootLayout.addView(exportOverlay, new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
     }
@@ -831,19 +823,12 @@ public class MainActivity extends AppCompatActivity {
     private void styleExportButton(boolean primary) {
         boolean light = "light".equals(getPreferences(MODE_PRIVATE).getString("theme", "dark"));
         int accent = light ? Color.rgb(185, 82, 48) : Color.rgb(226, 139, 100);
-        int line = light ? Color.rgb(209, 203, 187) : Color.rgb(65, 70, 59);
-        int text = light ? Color.rgb(39, 41, 32) : Color.rgb(241, 238, 228);
-        GradientDrawable bg = new GradientDrawable();
-        bg.setCornerRadius(dp(10));
-        if (primary) {
-            bg.setColor(accent);
-            exportActionButton.setTextColor(light ? Color.rgb(255, 250, 242) : Color.rgb(36, 23, 15));
-        } else {
-            bg.setColor(Color.TRANSPARENT);
-            bg.setStroke(dp(1), line);
-            exportActionButton.setTextColor(text);
-        }
-        exportActionButton.setBackground(bg);
+        int muted = light ? Color.rgb(105, 109, 96) : Color.rgb(180, 181, 168);
+        exportActionButton.setBackgroundColor(Color.TRANSPARENT);
+        exportActionButton.setTextColor(primary ? accent : muted);
+        exportActionButton.setTypeface(primary
+                ? android.graphics.Typeface.DEFAULT_BOLD
+                : android.graphics.Typeface.DEFAULT);
         exportActionButton.setEnabled(true);
     }
 
@@ -865,7 +850,7 @@ public class MainActivity extends AppCompatActivity {
         }
     }
 
-    /** Animated rounded progress bar with shimmer sweep; honours reduced motion. */
+    /** Slim loading line with fast speed stripes in the fill; honours reduced motion. */
     private final class ExportProgressView extends View {
         private final boolean light;
         private float displayed = 0f;
@@ -887,7 +872,7 @@ public class MainActivity extends AppCompatActivity {
                 return;
             }
             animator = ValueAnimator.ofFloat(displayed, target);
-            animator.setDuration(280);
+            animator.setDuration(180);
             animator.setInterpolator(new DecelerateInterpolator());
             animator.addUpdateListener(animation -> {
                 displayed = (Float) animation.getAnimatedValue();
@@ -902,34 +887,38 @@ public class MainActivity extends AppCompatActivity {
             super.onDraw(canvas);
             float radius = getHeight() / 2f;
             Paint track = new Paint(Paint.ANTI_ALIAS_FLAG);
-            track.setColor(light ? Color.rgb(231, 227, 215) : Color.rgb(43, 46, 39));
+            track.setColor(light ? Color.rgb(222, 217, 201) : Color.rgb(52, 56, 47));
             canvas.drawRoundRect(new RectF(0, 0, getWidth(), getHeight()), radius, radius, track);
             float fillWidth = getWidth() * displayed;
             if (fillWidth <= 0) return;
-            RectF fillRect = new RectF(0, 0, Math.max(fillWidth, getHeight()), getHeight());
             Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
-            if (state == 1) {
-                fill.setShader(new LinearGradient(0, 0, getWidth(), 0,
-                        Color.rgb(125, 155, 94), Color.rgb(152, 168, 121), Shader.TileMode.CLAMP));
-            } else if (state == 2) {
+            if (state == 2) {
                 fill.setColor(light ? Color.rgb(165, 45, 33) : Color.rgb(243, 161, 140));
             } else {
-                fill.setShader(new LinearGradient(0, 0, getWidth(), 0,
-                        new int[]{Color.rgb(217, 111, 69), Color.rgb(226, 139, 100), Color.rgb(242, 169, 126)},
-                        null, Shader.TileMode.CLAMP));
+                fill.setColor(light ? Color.rgb(185, 82, 48) : Color.rgb(226, 139, 100));
             }
             canvas.save();
             canvas.clipRect(0, 0, fillWidth, getHeight());
-            canvas.drawRoundRect(fillRect, radius, radius, fill);
+            canvas.drawRoundRect(new RectF(0, 0, Math.max(fillWidth, getHeight()), getHeight()),
+                    radius, radius, fill);
             if (state == 0 && !reducedMotion()) {
-                float band = getWidth() * 0.35f;
-                float phase = (System.currentTimeMillis() % 1100) / 1100f;
-                float start = -band + phase * (fillWidth + band * 2);
-                Paint shimmer = new Paint(Paint.ANTI_ALIAS_FLAG);
-                shimmer.setShader(new LinearGradient(start, 0, start + band, 0,
-                        new int[]{Color.TRANSPARENT, Color.argb(115, 255, 255, 255), Color.TRANSPARENT},
-                        null, Shader.TileMode.CLAMP));
-                canvas.drawRect(0, 0, fillWidth, getHeight(), shimmer);
+                // 5G-speed stripes: bright diagonal bands racing left to
+                // right inside the fill, so the slim line feels fast.
+                Paint stripe = new Paint(Paint.ANTI_ALIAS_FLAG);
+                stripe.setColor(Color.argb(120, 255, 255, 255));
+                float spacing = getHeight() * 3.2f;
+                float band = getHeight() * 1.1f;
+                float phase = (System.currentTimeMillis() % 420) / 420f * spacing;
+                android.graphics.Path path = new android.graphics.Path();
+                for (float x = -spacing + phase; x < fillWidth + spacing; x += spacing) {
+                    path.reset();
+                    path.moveTo(x, getHeight());
+                    path.lineTo(x + band, getHeight());
+                    path.lineTo(x + band + getHeight(), 0);
+                    path.lineTo(x + getHeight(), 0);
+                    path.close();
+                    canvas.drawPath(path, stripe);
+                }
                 postInvalidateOnAnimation();
             }
             canvas.restore();
