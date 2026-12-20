@@ -6,7 +6,7 @@ on:
       tag:
         description: "Release tag"
         required: true
-        default: "v1.0.3"
+        default: "v1.0.4"
   push:
     tags:
       - "v*"
@@ -50,22 +50,24 @@ jobs:
       - name: Prepare APK
         run: |
           mkdir -p dist
-          cp app/build/outputs/apk/release/*.apk dist/Decks-1.0.3.apk
+          cp app/build/outputs/apk/release/*.apk dist/Decks-1.0.4.apk
           ls -lh dist/
-          sha256sum dist/Decks-1.0.3.apk
+          sha256sum dist/Decks-1.0.4.apk
       - name: Publish GitHub Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG: ${{ inputs.tag || github.ref_name }}
         run: |
           cat > release-notes.md << 'NOTES'
-          ## Decks 1.0.3 — permanent signing fix
+          ## Decks 1.0.4 — export progress bar and selectable PDF text
 
           A lightweight, offline PowerPoint viewer for Android. Install the APK, then open Decks or tap any PPTX file and choose **Decks**.
 
           - Developer name shown as Sudipto Kumar in Settings About and Developer
+          - Export now shows a clear progress bar with percent and slide count; slides no longer flash over the export sheet while exporting
+          - Exported PDFs include a selectable text layer — select, copy, and search slide text in your PDF reader
           - Signed with a permanent release key, so future updates install over this version normally
-          - **Updating from 1.0.2 or older: uninstall the old Decks once, then install 1.0.3** (older builds used a temporary key that Android will not update over)
+          - **Updating from 1.0.2 or older: uninstall the old Decks once, then install 1.0.4** (older builds used a temporary key that Android will not update over)
           - Continuous slide view with zoom and previous/next navigation
           - **Presentation mode**: Present auto-rotates to landscape; tap or swipe to change slides with controls hidden, Android Back shows Exit, slide counter, and previous/next controls
           - Export selected slides as PNG or JPG images, or as a full-slide PDF (complete slide per page, nothing cropped) to Downloads/Decks/<Presentation Name>.pdf
@@ -77,13 +79,13 @@ jobs:
           This is a test candidate. Please test opening a PPTX file, presentation mode, export, and the show/hide icon setting on your phone, and report with screenshots.
           NOTES
           if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" dist/Decks-1.0.3.apk --clobber
+            gh release upload "$TAG" dist/Decks-1.0.4.apk --clobber
           else
-            gh release create "$TAG" dist/Decks-1.0.3.apk \
-              --title "Decks 1.0.3" \
+            gh release create "$TAG" dist/Decks-1.0.4.apk \
+              --title "Decks 1.0.4" \
               --notes-file release-notes.md
           fi
       - uses: actions/upload-artifact@v4
         with:
-          name: Decks-1.0.3-apk
-          path: dist/Decks-1.0.3.apk
+          name: Decks-1.0.4-apk
+          path: dist/Decks-1.0.4.apk

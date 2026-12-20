@@ -324,6 +324,8 @@ function openExportPanel() {
   }
   updateExportSelection();
   $('export-progress').textContent = '';
+  $('export-progress-wrap').classList.add('hidden');
+  $('export-progress-wrap').classList.remove('is-done', 'is-error');
   $('export-panel').classList.remove('hidden');
 }
 function updateExportSelection() {
@@ -346,6 +348,99 @@ function inlineTreeStyles(source, clone) {
 }
 function findRenderedSlide(index) {
   return container.querySelector(`[data-slide-index=\"${index}\"]`) || [...container.querySelectorAll('.pptx-slide')][index] || null;
+}
+
+/* Export progress: sheet bar (done/error state + fallback) mirrored to the
+   native opaque overlay that covers the WebView while slides are captured,
+   so the capture stage is never visible and nothing flickers. */
+function setExportProgress(state, position, total, message) {
+  const percent = total > 0 ? Math.max(0, Math.min(100, Math.round((position / total) * 100))) : 0;
+  const wrap = $('export-progress-wrap');
+  wrap.classList.remove('hidden', 'is-done', 'is-error');
+  if (state === 'done') wrap.classList.add('is-done');
+  if (state === 'error') wrap.classList.add('is-error');
+  $('export-progress-format').textContent = exportFormat.toUpperCase();
+  $('export-progress-percent').textContent = `${state === 'done' ? 100 : percent}%`;
+  $('export-progress-fill').style.transform = `scaleX(${state === 'done' ? 1 : percent / 100})`;
+  $('export-progress-bar').setAttribute('aria-valuenow', String(state === 'done' ? 100 : percent));
+  if (message !== undefined) $('export-progress').textContent = message;
+  return percent;
+}
+function nativeExportOverlay(method, ...args) {
+  try {
+    if (window.DecksNative && typeof window.DecksNative[method] === 'function') {
+      return window.DecksNative[method](...args);
+    }
+  } catch (error) { /* Overlay is best-effort; sheet bar still reports progress. */ }
+  return undefined;
+}
+
+/**
+ * Extracts selectable-text runs from a rendered slide clone: one run per
+ * visual line with its box relative to the slide and effective font size.
+ * Words are grouped by line using Range rectangles so wrapped text keeps
+ * reading order. Any failure returns an empty list — the image page still
+ * exports, text layer is an enhancement, never a blocker.
+ */
+function extractSlideTextRuns(clone, wrapRect, fit) {
+  const runs = [];
+  try {
+    const walker = document.createTreeWalker(clone, NodeFilter.SHOW_TEXT);
+    const seen = new Set();
+    let node;
+    while ((node = walker.nextNode()) && runs.length < 400) {
+      const raw = node.nodeValue || '';
+      if (!raw.trim()) continue;
+      const parent = node.parentElement;
+      if (!parent) continue;
+      const style = getComputedStyle(parent);
+      if (style.display === 'none' || style.visibility === 'hidden') continue;
+      const fontSize = (parseFloat(style.fontSize) || 16) * fit;
+      // Split into words with offsets, measure each word, group by line.
+      const words = [];
+      const pattern = /\S+/g;
+      let match;
+      while ((match = pattern.exec(raw)) !== null) {
+        const range = document.createRange();
+        range.setStart(node, match.index);
+        range.setEnd(node, match.index + match[0].length);
+        const rect = range.getBoundingClientRect();
+        if (rect.width > 0 && rect.height > 0) words.push({ text: match[0], rect });
+      }
+      const lines = [];
+      for (const word of words) {
+        const line = lines.find(entry => Math.abs(entry.top - word.rect.top) < Math.max(2, word.rect.height * 0.5));
+        if (line) {
+          line.text += ` ${word.text}`;
+          line.left = Math.min(line.left, word.rect.left);
+          line.right = Math.max(line.right, word.rect.right);
+          line.bottom = Math.max(line.bottom, word.rect.bottom);
+          line.top = Math.min(line.top, word.rect.top);
+        } else {
+          lines.push({ text: word.text, left: word.rect.left, right: word.rect.right, top: word.rect.top, bottom: word.rect.bottom });
+        }
+      }
+      for (const line of lines) {
+        const run = {
+          t: line.text,
+          x: Math.round((line.left - wrapRect.left) * 10) / 10,
+          y: Math.round((line.top - wrapRect.top) * 10) / 10,
+          w: Math.round((line.right - line.left) * 10) / 10,
+          h: Math.round((line.bottom - line.top) * 10) / 10,
+          s: Math.round(fontSize * 10) / 10
+        };
+        if (run.w <= 0 || run.h <= 0) continue;
+        const key = `${run.t}|${Math.round(run.x)}|${Math.round(run.y)}`;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        runs.push(run);
+        if (runs.length >= 400) break;
+      }
+    }
+  } catch (error) {
+    return [];
+  }
+  return runs;
 }
 
 async function captureSlideNative(slide, index, folder, format) {
@@ -399,6 +494,8 @@ async function captureFullSlideToPdf(slide, index) {
     await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
     const captureRect = wrap.getBoundingClientRect();
     if (!captureRect.width || !captureRect.height) throw new Error(`Slide ${index + 1} is not laid out yet. Please try again.`);
+    // Selectable-text runs for this slide (empty list is fine: image-only page).
+    const textRuns = extractSlideTextRuns(clone, captureRect, fit);
     const requestId = `pdf-slide-${index}-${Date.now()}`;
     await new Promise((resolve, reject) => {
       const timeout = setTimeout(() => { delete captureCallbacks[requestId]; reject(new Error('Timed out while capturing the slide.')); }, 15000);
@@ -406,7 +503,7 @@ async function captureFullSlideToPdf(slide, index) {
         clearTimeout(timeout); delete captureCallbacks[requestId];
         if (result === 'OK') resolve(true); else reject(new Error((result || 'Could not add this slide to the PDF.').replace(/^ERROR:/, '')));
       };
-      window.DecksNative.captureSlideToPdf(requestId, captureRect.left, captureRect.top, captureRect.width, captureRect.height, window.innerWidth);
+      window.DecksNative.captureSlideToPdf(requestId, captureRect.left, captureRect.top, captureRect.width, captureRect.height, window.innerWidth, JSON.stringify(textRuns));
     });
   } finally {
     overlay.remove();
@@ -419,65 +516,75 @@ async function exportSelected() {
   const indexes = [...selectedSlides].sort((a,b) => a-b);
   const folder = ( $('document-name').textContent || 'Presentation.pptx').replace(/\.pptx$/i, '').trim() || 'Presentation';
   const isPdf = exportFormat === 'pdf';
+  const total = indexes.length;
   let done = 0;
+  let cancelled = false;
   const previousTop = slideArea.scrollTop, previousLeft = slideArea.scrollLeft, previousZoom = zoom, previousSlide = currentSlide;
+  // Native opaque overlay covers the WebView for the whole export: the
+  // capture stage and viewer scrolling happen underneath it, never visible,
+  // and the export sheet no longer flickers in and out per slide. The sheet
+  // bar mirrors progress for the done/error state shown after overlay closes.
+  const overlayShown = nativeExportOverlay('showExportProgress', exportFormat.toUpperCase(), total) === true;
+  if (overlayShown) $('export-panel').classList.add('hidden');
+  setExportProgress('working', 0, total, `Preparing ${exportFormat.toUpperCase()} export…`);
   try {
     if (isPdf) {
       const begin = window.DecksNative.beginPdfExport ? window.DecksNative.beginPdfExport(folder) : 'ERROR:PDF export is not available.';
       if (begin !== 'OK') throw new Error((begin || 'Could not start PDF export.').replace(/^ERROR:/, ''));
     }
-    for (const index of indexes) {
-      $('export-progress').textContent = `Rendering slide ${index + 1} of ${slideCount}…`;
+    for (let position = 0; position < indexes.length; position++) {
+      const index = indexes[position];
+      if (nativeExportOverlay('isExportCancelled') === true) { cancelled = true; break; }
+      const message = `Rendering slide ${index + 1} of ${slideCount}…`;
+      setExportProgress('working', position + 1, total, message);
+      nativeExportOverlay('updateExportProgress', position + 1, total, message);
       await activeViewer.goToSlide(index, {behavior:'instant', block:'start'});
       await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
       let slide = findRenderedSlide(index);
       if (!slide) { await new Promise(resolve => setTimeout(resolve, 120)); slide = findRenderedSlide(index); }
       if (!slide) throw new Error(`Slide ${index + 1} is not available for export.`);
       if (isPdf) {
-        const exportPanel = $('export-panel');
-        exportPanel.classList.add('hidden');
-        try {
-          await captureFullSlideToPdf(slide, index);
-        } finally {
-          exportPanel.classList.remove('hidden');
-        }
-        done++;
-        $('export-progress').textContent = `Added ${done} of ${indexes.length} full slides to the PDF…`;
+        await captureFullSlideToPdf(slide, index);
       } else {
         slide.scrollIntoView({behavior:'instant', block:'start'});
         await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-        // The export panel's translucent backdrop dims the WebView drawing surface.
-        // Hide it only during native capture, then restore it for progress feedback.
-        const exportPanel = $('export-panel');
-        exportPanel.classList.add('hidden');
-        try {
-          await captureSlideNative(slide, index, folder, exportFormat);
-        } finally {
-          exportPanel.classList.remove('hidden');
-        }
-        done++;
-        $('export-progress').textContent = `Saved ${done} of ${indexes.length} images to Downloads/Decks/${folder}/`;
+        await captureSlideNative(slide, index, folder, exportFormat);
       }
+      done++;
       await new Promise(resolve => setTimeout(resolve, 0));
     }
-    if (isPdf) {
-      const finish = window.DecksNative.finishPdfExport ? window.DecksNative.finishPdfExport() : 'ERROR:PDF export is not available.';
-      if (finish !== 'OK') throw new Error((finish || 'Could not save the PDF.').replace(/^ERROR:/, ''));
-      $('export-progress').textContent = `Done — PDF with ${done} full slide${done === 1 ? '' : 's'} saved to Downloads/Decks/${folder}.pdf`;
+    if (cancelled) {
+      if (isPdf && window.DecksNative.cancelPdfExport) window.DecksNative.cancelPdfExport();
+      const message = isPdf
+        ? 'Export cancelled. No PDF was saved.'
+        : `Export cancelled. ${done} image${done === 1 ? '' : 's'} saved to Downloads/Decks/${folder}/`;
+      setExportProgress('error', done, total, message);
+      nativeExportOverlay('finishExportProgress', false, message);
     } else {
-      $('export-progress').textContent = `Done — ${done} image${done === 1 ? '' : 's'} saved to Downloads/Decks/${folder}/`;
+      if (isPdf) {
+        const finish = window.DecksNative.finishPdfExport ? window.DecksNative.finishPdfExport() : 'ERROR:PDF export is not available.';
+        if (finish !== 'OK') throw new Error((finish || 'Could not save the PDF.').replace(/^ERROR:/, ''));
+      }
+      const message = isPdf
+        ? `Done — PDF with ${done} full slide${done === 1 ? '' : 's'} and selectable text saved to Downloads/Decks/${folder}.pdf`
+        : `Done — ${done} image${done === 1 ? '' : 's'} saved to Downloads/Decks/${folder}/`;
+      setExportProgress('done', total, total, message);
+      nativeExportOverlay('finishExportProgress', true, message);
     }
   } catch (error) {
     if (isPdf && window.DecksNative.cancelPdfExport) window.DecksNative.cancelPdfExport();
-    $('export-progress').textContent = isPdf
+    const message = isPdf
       ? `Export stopped: ${error?.message || 'Unknown error'}. No PDF was saved.`
       : `Export stopped: ${error?.message || 'Unknown error'}. ${done} image${done === 1 ? '' : 's'} saved.`;
+    setExportProgress('error', done, total, message);
+    nativeExportOverlay('finishExportProgress', false, message);
   } finally {
     const restoreZoom = previousZoom; zoom = 100; container.style.transform = 'scale(1)'; stage.style.width = ''; stage.style.height = ''; applyZoom(restoreZoom, slideArea.getBoundingClientRect().left, slideArea.getBoundingClientRect().top);
     slideArea.scrollLeft = previousLeft; slideArea.scrollTop = previousTop;
     currentSlide = previousSlide;
     if (activeViewer) activeViewer.currentSlide = previousSlide;
     isExporting = false; updateNavigation(); updateExportSelection();
+    if (!overlayShown) $('export-panel').classList.remove('hidden');
   }
 }
 let pinchStartDistance = 0;
@@ -622,9 +729,15 @@ renderRecentFiles();
 
 window.Decks = {
   onNativeCaptureResult(requestId, result) { if (captureCallbacks[requestId]) captureCallbacks[requestId](result); },
+  onExportOverlayClosed() {
+    // Native progress overlay closed after done/error: show the sheet again
+    // with its final bar state so the result stays readable.
+    if (!viewerScreen.classList.contains('hidden')) $('export-panel').classList.remove('hidden');
+  },
   openNativeDocument,
   returnHome: showHome,
   handleBack() {
+    if (isExporting) return true;
     if (presenting) { setPresentControls(!presentControlsVisible); return true; }
     if (!$('settings-panel').classList.contains('hidden')) { $('settings-panel').classList.add('hidden'); return true; }
     if (!$('export-panel').classList.contains('hidden')) { $('export-panel').classList.add('hidden'); return true; }

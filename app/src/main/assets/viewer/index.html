@@ -101,7 +101,11 @@
         <div class="selection-row"><strong>Select slides</strong><button id="select-all" class="text-button" type="button">Select all</button></div>
         <div id="slide-selection" class="slide-selection"></div>
         <div class="export-footer"><span id="selection-count">0 selected</span><button id="export-start" class="primary-button" type="button" disabled>Export selected slides</button></div>
-        <p id="export-progress" class="export-progress" aria-live="polite"></p>
+        <div id="export-progress-wrap" class="export-progress-wrap hidden">
+          <div class="export-progress-head"><span id="export-progress-format">PDF</span><span id="export-progress-percent">0%</span></div>
+          <div class="export-progress-track" role="progressbar" aria-label="Export progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="export-progress-bar"><div id="export-progress-fill" class="export-progress-fill"></div></div>
+          <p id="export-progress" class="export-progress" aria-live="polite"></p>
+        </div>
       </div>
     </section>
     <section id="present-mode" class="present-mode hidden" aria-label="Presentation mode">
