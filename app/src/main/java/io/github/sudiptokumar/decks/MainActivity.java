@@ -539,8 +539,13 @@ public class MainActivity extends AppCompatActivity {
         /**
          * Draws extracted slide text runs as real PDF text at alpha 1/255:
          * invisible over the slide image (no ghosting), but selectable,
-         * copyable, and searchable in PDF readers. Coordinates arrive in CSS
-         * pixels relative to the captured slide rectangle.
+         * copyable, and searchable in PDF readers. Runs are per word with
+         * exact visual geometry from the DOM (CSS pixels relative to the
+         * captured slide rectangle): x/y/w/h are the word's line box, s is
+         * the effective on-screen font size (transforms already accounted
+         * for in JS), and b is the baseline offset from the box top. Each
+         * word's width is fitted exactly with textScaleX so the selection
+         * highlight sits on the visible word, not beside it.
          */
         private void drawPdfTextLayer(Canvas canvas, String textRunsJson, int pageWidth, double captureWidthCss) {
             if (textRunsJson == null || textRunsJson.isEmpty() || captureWidthCss <= 0) return;
@@ -550,7 +555,7 @@ public class MainActivity extends AppCompatActivity {
                 Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
                 paint.setColor(Color.BLACK);
                 paint.setAlpha(1);
-                int count = Math.min(runs.length(), 400);
+                int count = Math.min(runs.length(), 1200);
                 for (int i = 0; i < count; i++) {
                     JSONObject run = runs.optJSONObject(i);
                     if (run == null) continue;
@@ -560,15 +565,25 @@ public class MainActivity extends AppCompatActivity {
                     float y = (float) run.optDouble("y", 0) * scale;
                     float w = (float) run.optDouble("w", 0) * scale;
                     float h = (float) run.optDouble("h", 0) * scale;
-                    float size = (float) run.optDouble("s", 12) * scale;
+                    float size = (float) run.optDouble("s", 0) * scale;
                     if (w <= 0 || h <= 0 || size <= 0) continue;
-                    paint.setTextSize(Math.max(4f, Math.min(200f, size)));
+                    paint.setTextSize(Math.max(2f, Math.min(300f, size)));
+                    // Fit this word's exact visual width. The trailing space
+                    // (word-break flag) is drawn but not measured, so glyph
+                    // positions stay exact while copied text keeps spaces.
                     float measured = paint.measureText(text);
                     float scaleX = measured > 0 ? w / measured : 1f;
-                    paint.setTextScaleX(Math.max(0.5f, Math.min(2f, scaleX)));
-                    Paint.FontMetrics metrics = paint.getFontMetrics();
-                    float baseline = y + h / 2f - (metrics.ascent + metrics.descent) / 2f;
-                    canvas.drawText(text, x, baseline, paint);
+                    paint.setTextScaleX(Math.max(0.3f, Math.min(3f, scaleX)));
+                    float baselineOffset = (float) run.optDouble("b", 0) * scale;
+                    float baseline;
+                    if (baselineOffset > 0) {
+                        baseline = y + baselineOffset;
+                    } else {
+                        Paint.FontMetrics metrics = paint.getFontMetrics();
+                        baseline = y + h / 2f - (metrics.ascent + metrics.descent) / 2f;
+                    }
+                    String drawn = run.optInt("sp", 0) == 1 ? text + " " : text;
+                    canvas.drawText(drawn, x, baseline, paint);
                     paint.setTextScaleX(1f);
                 }
             } catch (Exception ignored) {
@@ -866,8 +881,10 @@ public class MainActivity extends AppCompatActivity {
         exportPercent.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
         exportPercent.setFontFeatureSettings("tnum");
         exportPercent.setGravity(Gravity.END);
+        exportPercent.setSingleLine(true);
+        exportPercent.setIncludeFontPadding(false);
         LinearLayout.LayoutParams percentParams = new LinearLayout.LayoutParams(
-                dp(62), LinearLayout.LayoutParams.WRAP_CONTENT);
+                dp(78), LinearLayout.LayoutParams.WRAP_CONTENT);
         percentParams.leftMargin = dp(10);
         barRow.addView(exportPercent, percentParams);
         LinearLayout.LayoutParams barRowParams = new LinearLayout.LayoutParams(
@@ -988,6 +1005,15 @@ public class MainActivity extends AppCompatActivity {
                 displayed = (Float) animation.getAnimatedValue();
                 invalidate();
             });
+            animator.addListener(new android.animation.AnimatorListenerAdapter() {
+                @Override
+                public void onAnimationEnd(android.animation.Animator animation) {
+                    // Land exactly on the target (100% = full track, no
+                    // grey tip left at the right end).
+                    displayed = target;
+                    invalidate();
+                }
+            });
             animator.start();
             postInvalidateOnAnimation();
         }
@@ -1012,10 +1038,8 @@ public class MainActivity extends AppCompatActivity {
             canvas.drawRoundRect(new RectF(0, 0, Math.max(fillWidth, getHeight()), getHeight()),
                     radius, radius, fill);
             canvas.restore();
-            // Small dot riding the end of the fill, as in the preview.
-            Paint dot = new Paint(Paint.ANTI_ALIAS_FLAG);
-            dot.setColor(light ? Color.rgb(160, 152, 132) : Color.rgb(96, 86, 72));
-            canvas.drawCircle(Math.min(fillWidth, getWidth() - radius), radius, radius * 1.7f, dot);
+            // No dot on the fill tip: at 100% the line must read as one
+            // complete solid brand-orange bar, end to end.
         }
     }
 

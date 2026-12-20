@@ -398,71 +398,103 @@ function nativeExportOverlay(method, ...args) {
 }
 
 /**
- * Extracts selectable-text runs from a rendered slide clone: one run per
- * visual line with its box relative to the slide and effective font size.
- * Words are grouped by line using Range rectangles so wrapped text keeps
- * reading order. Any failure returns an empty list — the image page still
- * exports, text layer is an enhancement, never a blocker.
+ * Extracts selectable-text runs from a rendered slide clone: ONE RUN PER
+ * WORD with its exact visual box relative to the slide.
+ *
+ * Why per word, and why the size is derived from the word rect: the PPTX
+ * renderer can shrink text with an autofit transform (and the clone itself
+ * is scaled to fit), so getComputedStyle().fontSize is the *design* size,
+ * not the size on screen. Drawing line runs at that design size made the
+ * PDF selection highlight oversized and shifted versus the visible words.
+ * A Range rect, however, is the true visual box (transforms included), so:
+ *   effective font size = rect.height * fontSize / lineHeight
+ * (rect height is the visual line box; this recovers fontSize * total
+ * scale exactly, whatever transforms were applied), and the baseline sits
+ * at half-leading + font ascent inside that line box. Native then fits
+ * each word's width exactly with textScaleX, so the highlight lands on
+ * the visible word. Any failure returns an empty list — the image page
+ * still exports; the text layer is an enhancement, never a blocker.
  */
 function extractSlideTextRuns(clone, wrapRect, fit) {
-  const runs = [];
+  const words = [];
   try {
+    const measureCtx = document.createElement('canvas').getContext('2d');
     const walker = document.createTreeWalker(clone, NodeFilter.SHOW_TEXT);
     const seen = new Set();
     let node;
-    while ((node = walker.nextNode()) && runs.length < 400) {
+    while ((node = walker.nextNode()) && words.length < 1200) {
       const raw = node.nodeValue || '';
       if (!raw.trim()) continue;
       const parent = node.parentElement;
       if (!parent) continue;
       const style = getComputedStyle(parent);
       if (style.display === 'none' || style.visibility === 'hidden') continue;
-      const fontSize = (parseFloat(style.fontSize) || 16) * fit;
-      // Split into words with offsets, measure each word, group by line.
-      const words = [];
+      const designSize = parseFloat(style.fontSize) || 16;
+      let lineHeight = parseFloat(style.lineHeight);
+      if (!lineHeight || Number.isNaN(lineHeight)) lineHeight = designSize * 1.2;
+      // Font ascent as a fraction of the design size, from canvas metrics
+      // in the element's own font (falls back to a typical 0.8em).
+      let ascentRatio = 0.8;
+      try {
+        measureCtx.font = `${style.fontStyle} ${style.fontWeight} ${designSize}px ${style.fontFamily}`;
+        const metrics = measureCtx.measureText('Ag');
+        if (metrics.fontBoundingBoxAscent > 0) {
+          ascentRatio = Math.min(1.2, Math.max(0.5, metrics.fontBoundingBoxAscent / designSize));
+        }
+      } catch (error) { /* keep fallback ratio */ }
       const pattern = /\S+/g;
       let match;
-      while ((match = pattern.exec(raw)) !== null) {
+      while ((match = pattern.exec(raw)) !== null && words.length < 1200) {
         const range = document.createRange();
         range.setStart(node, match.index);
         range.setEnd(node, match.index + match[0].length);
         const rect = range.getBoundingClientRect();
-        if (rect.width > 0 && rect.height > 0) words.push({ text: match[0], rect });
-      }
-      const lines = [];
-      for (const word of words) {
-        const line = lines.find(entry => Math.abs(entry.top - word.rect.top) < Math.max(2, word.rect.height * 0.5));
-        if (line) {
-          line.text += ` ${word.text}`;
-          line.left = Math.min(line.left, word.rect.left);
-          line.right = Math.max(line.right, word.rect.right);
-          line.bottom = Math.max(line.bottom, word.rect.bottom);
-          line.top = Math.min(line.top, word.rect.top);
-        } else {
-          lines.push({ text: word.text, left: word.rect.left, right: word.rect.right, top: word.rect.top, bottom: word.rect.bottom });
-        }
-      }
-      for (const line of lines) {
-        const run = {
-          t: line.text,
-          x: Math.round((line.left - wrapRect.left) * 10) / 10,
-          y: Math.round((line.top - wrapRect.top) * 10) / 10,
-          w: Math.round((line.right - line.left) * 10) / 10,
-          h: Math.round((line.bottom - line.top) * 10) / 10,
-          s: Math.round(fontSize * 10) / 10
+        if (!(rect.width > 0 && rect.height > 0)) continue;
+        // Skip words clipped outside the slide box.
+        if (rect.right < wrapRect.left || rect.left > wrapRect.right ||
+            rect.bottom < wrapRect.top || rect.top > wrapRect.bottom) continue;
+        const size = rect.height * designSize / lineHeight;
+        const baseline = (rect.height - size) / 2 + ascentRatio * size;
+        const word = {
+          t: match[0],
+          x: Math.round((rect.left - wrapRect.left) * 100) / 100,
+          y: Math.round((rect.top - wrapRect.top) * 100) / 100,
+          w: Math.round(rect.width * 100) / 100,
+          h: Math.round(rect.height * 100) / 100,
+          s: Math.round(size * 100) / 100,
+          b: Math.round(baseline * 100) / 100
         };
-        if (run.w <= 0 || run.h <= 0) continue;
-        const key = `${run.t}|${Math.round(run.x)}|${Math.round(run.y)}`;
+        if (word.w <= 0 || word.h <= 0 || word.s <= 0) continue;
+        const key = `${word.t}|${Math.round(word.x * 2)}|${Math.round(word.y * 2)}`;
         if (seen.has(key)) continue;
         seen.add(key);
-        runs.push(run);
-        if (runs.length >= 400) break;
+        words.push(word);
       }
     }
   } catch (error) {
     return [];
   }
-  return runs;
+  // Reading order for copy: cluster words into visual lines (tops within
+  // half a line height), lines top-to-bottom, words left-to-right. Draw
+  // order in the PDF is this order, which is what readers copy in.
+  const lines = [];
+  for (const word of words) {
+    const line = lines.find(entry => Math.abs(entry.top - word.y) < Math.max(2, word.h * 0.5));
+    if (line) line.words.push(word);
+    else lines.push({ top: word.y, words: [word] });
+  }
+  lines.sort((a, b) => a.top - b.top);
+  const runs = [];
+  for (const line of lines) {
+    line.words.sort((a, b) => a.x - b.x);
+    line.words.forEach((word, index) => {
+      // Trailing-space flag: native appends a space after the drawn word
+      // (not measured into its width) so copied text keeps word breaks.
+      if (index < line.words.length - 1) word.sp = 1;
+      runs.push(word);
+    });
+  }
+  return runs.slice(0, 1200);
 }
 
 async function captureSlideNative(slide, index, folder, format) {

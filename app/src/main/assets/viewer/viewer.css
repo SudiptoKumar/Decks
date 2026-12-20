@@ -161,7 +161,7 @@ h1{font-size:clamp(43px,12vw,60px);line-height:.99;letter-spacing:-2.8px;font-we
 .export-progress-row{display:flex;align-items:center;gap:10px}
 .export-progress-track{flex:1;height:8px;border-radius:99px;background:var(--panel-2);overflow:hidden}
 .export-progress-fill{height:100%;width:100%;border-radius:99px;background:var(--accent);transform:scaleX(0);transform-origin:left center;transition:transform .32s cubic-bezier(.22,.9,.3,1);position:relative;overflow:hidden;will-change:transform}
-#export-progress-percent{flex:0 0 62px;text-align:right;font-size:19px;font-weight:800;color:var(--text);font-variant-numeric:tabular-nums}
+#export-progress-percent{flex:0 0 78px;white-space:nowrap;text-align:right;font-size:19px;font-weight:800;color:var(--text);font-variant-numeric:tabular-nums}
 .export-progress-wrap .export-progress{margin-top:8px;font-size:12px;color:var(--muted)}
 .export-progress-wrap.is-error .export-progress-fill{background:var(--danger)}
 .export-progress-wrap.is-error #export-progress-percent{color:var(--danger)}

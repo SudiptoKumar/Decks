@@ -6,7 +6,7 @@ on:
       tag:
         description: "Release tag"
         required: true
-        default: "v1.0.5"
+        default: "v1.0.6"
   push:
     tags:
       - "v*"
@@ -50,24 +50,25 @@ jobs:
       - name: Prepare APK
         run: |
           mkdir -p dist
-          cp app/build/outputs/apk/release/*.apk dist/Decks-1.0.5.apk
+          cp app/build/outputs/apk/release/*.apk dist/Decks-1.0.6.apk
           ls -lh dist/
-          sha256sum dist/Decks-1.0.5.apk
+          sha256sum dist/Decks-1.0.6.apk
       - name: Publish GitHub Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG: ${{ inputs.tag || github.ref_name }}
         run: |
           cat > release-notes.md << 'NOTES'
-          ## Decks 1.0.5 — slim fast export bar and selectable PDF text
+          ## Decks 1.0.6 — exact PDF text selection and full 100% export bar
 
           A lightweight, offline PowerPoint viewer for Android. Install the APK, then open Decks or tap any PPTX file and choose **Decks**.
 
           - Developer name shown as Sudipto Kumar in Settings About and Developer
           - Export shows one slim fast loading line with the percent after its end, solid brand orange; slides never flash over the export sheet while exporting
-          - Exported PDFs include a selectable text layer — select, copy, and search slide text in your PDF reader
+          - Exported PDFs include a selectable text layer with exact per-word geometry — the selection highlight sits on the visible words; select, copy, and search slide text in your PDF reader
+          - Export bar fills completely to 100% with the percent fully shown
           - Signed with a permanent release key, so future updates install over this version normally
-          - **Updating from 1.0.2 or older: uninstall the old Decks once, then install 1.0.5** (older builds used a temporary key that Android will not update over)
+          - **Updating from 1.0.2 or older: uninstall the old Decks once, then install 1.0.6** (older builds used a temporary key that Android will not update over)
           - Continuous slide view with zoom and previous/next navigation
           - **Presentation mode**: Present auto-rotates to landscape; tap or swipe to change slides with controls hidden, Android Back shows Exit, slide counter, and previous/next controls
           - Export selected slides as PNG or JPG images, or as a full-slide PDF (complete slide per page, nothing cropped) to Downloads/Decks/<Presentation Name>.pdf
@@ -79,13 +80,13 @@ jobs:
           This is a test candidate. Please test opening a PPTX file, presentation mode, export, and the show/hide icon setting on your phone, and report with screenshots.
           NOTES
           if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" dist/Decks-1.0.5.apk --clobber
+            gh release upload "$TAG" dist/Decks-1.0.6.apk --clobber
           else
-            gh release create "$TAG" dist/Decks-1.0.5.apk \
-              --title "Decks 1.0.5" \
+            gh release create "$TAG" dist/Decks-1.0.6.apk \
+              --title "Decks 1.0.6" \
               --notes-file release-notes.md
           fi
       - uses: actions/upload-artifact@v4
         with:
-          name: Decks-1.0.5-apk
-          path: dist/Decks-1.0.5.apk
+          name: Decks-1.0.6-apk
+          path: dist/Decks-1.0.6.apk
