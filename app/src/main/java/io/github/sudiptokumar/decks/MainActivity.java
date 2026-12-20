@@ -960,7 +960,7 @@ public class MainActivity extends AppCompatActivity {
         }
     }
 
-    /** Slim loading line with fast speed stripes in the fill; honours reduced motion. */
+    /** Slim solid brand-orange loading line; fast fill motion, honours reduced motion. */
     private final class ExportProgressView extends View {
         private final boolean light;
         private float displayed = 0f;
@@ -1005,32 +1005,12 @@ public class MainActivity extends AppCompatActivity {
             if (state == 2) {
                 fill.setColor(light ? Color.rgb(165, 45, 33) : Color.rgb(243, 161, 140));
             } else {
-                fill.setColor(light ? Color.rgb(185, 82, 48) : Color.rgb(226, 139, 100));
+                fill.setColor(light ? Color.rgb(185, 82, 48) : Color.rgb(232, 131, 90));
             }
             canvas.save();
             canvas.clipRect(0, 0, fillWidth, getHeight());
             canvas.drawRoundRect(new RectF(0, 0, Math.max(fillWidth, getHeight()), getHeight()),
                     radius, radius, fill);
-            if (state == 0 && !reducedMotion()) {
-                // 5G-speed stripes: bright diagonal bands racing left to
-                // right inside the fill, so the slim line feels fast.
-                Paint stripe = new Paint(Paint.ANTI_ALIAS_FLAG);
-                stripe.setColor(Color.argb(120, 255, 255, 255));
-                float spacing = getHeight() * 1.6f;
-                float band = getHeight() * 0.55f;
-                float phase = (System.currentTimeMillis() % 420) / 420f * spacing;
-                android.graphics.Path path = new android.graphics.Path();
-                for (float x = -spacing + phase; x < fillWidth + spacing; x += spacing) {
-                    path.reset();
-                    path.moveTo(x, getHeight());
-                    path.lineTo(x + band, getHeight());
-                    path.lineTo(x + band + getHeight(), 0);
-                    path.lineTo(x + getHeight(), 0);
-                    path.close();
-                    canvas.drawPath(path, stripe);
-                }
-                postInvalidateOnAnimation();
-            }
             canvas.restore();
             // Small dot riding the end of the fill, as in the preview.
             Paint dot = new Paint(Paint.ANTI_ALIAS_FLAG);

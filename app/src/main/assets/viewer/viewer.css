@@ -15,7 +15,7 @@ html,body{background:var(--bg);color:var(--text)}
 @media(min-width:600px){.export-panel{align-items:center;padding:20px}.export-sheet{max-width:520px;border-radius:10px;border-bottom:1px solid var(--line)}}
 
 /* Decks document-desk redesign: editorial hierarchy, hard edges, calm spacing. */
-:root{--bg:#191b17;--panel:#22251f;--panel-2:#2b2e27;--line:#41463b;--text:#f1eee4;--muted:#b4b5a8;--accent:#e28b64;--accent-dark:#38281f;--danger:#f3a18c;--on-accent:#24170f;--surface-high:#34382f;--outline:#777c6c}
+:root{--bg:#191b17;--panel:#22251f;--panel-2:#2b2e27;--line:#41463b;--text:#f1eee4;--muted:#b4b5a8;--accent:#e8835a;--accent-dark:#38281f;--danger:#f3a18c;--on-accent:#24170f;--surface-high:#34382f;--outline:#777c6c}
 :root[data-theme="light"]{--bg:#f2efe5;--panel:#fbf9f1;--panel-2:#e7e3d7;--line:#d1cbbb;--text:#272920;--muted:#696d60;--accent:#b95230;--accent-dark:#f0ded2;--danger:#a52d21;--on-accent:#fffaf2;--surface-high:#e3dfd2;--outline:#777b6d}
 html,body{font-family:Roboto,"Arial",sans-serif;letter-spacing:0}
 .home-screen{padding:0 24px 20px;background:var(--bg);}
@@ -155,20 +155,16 @@ h1{font-size:clamp(43px,12vw,60px);line-height:.99;letter-spacing:-2.8px;font-we
 @media(max-width:420px){.small-button{padding:8px 7px}.document-heading strong{font-size:12px}}
 
 /* Export progress: one slim fast line, percent after the end of the line
-   ("----------- 99%"). Speed stripes race inside the fill; no card. */
+   ("----------- 99%"). Solid brand orange only; fast fill motion, no stripes, no card. */
 .export-progress-wrap{margin-top:16px}
 .export-progress-wrap.hidden{display:none}
 .export-progress-row{display:flex;align-items:center;gap:10px}
-.export-progress-track{flex:1;height:5px;border-radius:99px;background:var(--panel-2);overflow:hidden}
+.export-progress-track{flex:1;height:8px;border-radius:99px;background:var(--panel-2);overflow:hidden}
 .export-progress-fill{height:100%;width:100%;border-radius:99px;background:var(--accent);transform:scaleX(0);transform-origin:left center;transition:transform .32s cubic-bezier(.22,.9,.3,1);position:relative;overflow:hidden;will-change:transform}
-.export-progress-fill::after{content:"";position:absolute;inset:-2px -40px;background:repeating-linear-gradient(115deg,transparent 0 10px,rgba(255,255,255,.5) 10px 14px,transparent 14px 24px);animation:export-speed .42s linear infinite}
-@keyframes export-speed{to{transform:translateX(24px)}}
-#export-progress-percent{flex:0 0 44px;text-align:right;font-size:14px;font-weight:800;color:var(--text);font-variant-numeric:tabular-nums}
+#export-progress-percent{flex:0 0 62px;text-align:right;font-size:19px;font-weight:800;color:var(--text);font-variant-numeric:tabular-nums}
 .export-progress-wrap .export-progress{margin-top:8px;font-size:12px;color:var(--muted)}
-.export-progress-wrap.is-done .export-progress-fill::after,.export-progress-wrap.is-error .export-progress-fill::after{animation:none;opacity:0}
 .export-progress-wrap.is-error .export-progress-fill{background:var(--danger)}
 .export-progress-wrap.is-error #export-progress-percent{color:var(--danger)}
 @media (prefers-reduced-motion: reduce){
   .export-progress-fill{transition:none}
-  .export-progress-fill::after{animation:none;opacity:0}
 }

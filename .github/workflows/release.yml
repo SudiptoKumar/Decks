@@ -64,7 +64,7 @@ jobs:
           A lightweight, offline PowerPoint viewer for Android. Install the APK, then open Decks or tap any PPTX file and choose **Decks**.
 
           - Developer name shown as Sudipto Kumar in Settings About and Developer
-          - Export shows one slim fast loading line with the percent after its end and speed stripes in the fill; slides never flash over the export sheet while exporting
+          - Export shows one slim fast loading line with the percent after its end, solid brand orange; slides never flash over the export sheet while exporting
           - Exported PDFs include a selectable text layer — select, copy, and search slide text in your PDF reader
           - Signed with a permanent release key, so future updates install over this version normally
           - **Updating from 1.0.2 or older: uninstall the old Decks once, then install 1.0.5** (older builds used a temporary key that Android will not update over)
