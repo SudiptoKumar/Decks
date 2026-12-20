@@ -27,7 +27,9 @@ import android.view.Gravity;
 import android.view.View;
 import android.view.animation.DecelerateInterpolator;
 import android.widget.Button;
+import android.graphics.drawable.GradientDrawable;
 import android.widget.FrameLayout;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.view.WindowManager;
@@ -75,6 +77,8 @@ public class MainActivity extends AppCompatActivity {
     private TextView exportMessage;
     private Button exportActionButton;
     private Boolean exportOverlayLight;
+    private TextView[] exportFormatPills;
+    private TextView exportSelectionLabel;
     private int exportPercentShown = 0;
     private ValueAnimator exportPercentAnimator;
     private volatile boolean exportCancelled = false;
@@ -368,7 +372,7 @@ public class MainActivity extends AppCompatActivity {
 
         /** Shows the native opaque export overlay; returns true when it will cover capture. */
         @JavascriptInterface
-        public boolean showExportProgress(String format, int total) {
+        public boolean showExportProgress(String format, int total, int slideTotal) {
             exportCancelled = false;
             exportOverlayDone = false;
             runOnUiThread(() -> {
@@ -377,6 +381,10 @@ public class MainActivity extends AppCompatActivity {
                 exportPercentShown = 0;
                 exportPercent.setText("0%");
                 exportMessage.setText("Exporting " + format + "\u2026");
+                styleExportPills(format);
+                if (exportSelectionLabel != null) {
+                    exportSelectionLabel.setText(total + " / " + slideTotal + " slides selected");
+                }
                 exportActionButton.setText("Cancel");
                 styleExportButton(false);
                 exportBar.setProgress(0f, 0);
@@ -746,70 +754,142 @@ public class MainActivity extends AppCompatActivity {
      * Builds the native opaque export cover. It sits above the WebView in the
      * Android view hierarchy, so slide capture underneath it is never visible,
      * while WebView.draw() still renders the slide into the capture bitmap
-     * exactly as before. The cover itself is deliberately minimal, per Karn:
-     * one slim loading line in the upper area with the percent after the end
-     * of the line ("----------- 99%"), a small caption and a text Cancel.
-     * No card, no title, no big percent.
+     * exactly as before. Layout matches the preview Karn was shown: Decks
+     * header, EXPORT / Export slides, PNG/JPG/PDF pills, selected count, then
+     * one slim fast loading line with the percent after its end
+     * ("----------- 99%"), a small caption and a full-width Cancel button.
      */
     private void ensureExportOverlay() {
         boolean light = "light".equals(getPreferences(MODE_PRIVATE).getString("theme", "dark"));
         if (exportOverlay != null && exportOverlayLight != null && exportOverlayLight == light) return;
         if (exportOverlay != null) rootLayout.removeView(exportOverlay);
         exportOverlayLight = light;
-        int bg = light ? Color.rgb(242, 239, 229) : Color.rgb(25, 27, 23);
-        int text = light ? Color.rgb(39, 41, 32) : Color.rgb(241, 238, 228);
-        int muted = light ? Color.rgb(105, 109, 96) : Color.rgb(180, 181, 168);
+        int bg = light ? Color.rgb(242, 239, 229) : Color.rgb(18, 17, 14);
+        int text = light ? Color.rgb(39, 41, 32) : Color.rgb(245, 240, 232);
+        int muted = light ? Color.rgb(105, 109, 96) : Color.rgb(176, 168, 152);
+        int line = light ? Color.rgb(209, 203, 187) : Color.rgb(74, 68, 58);
 
         exportOverlay = new LinearLayout(this);
         exportOverlay.setOrientation(LinearLayout.VERTICAL);
         exportOverlay.setGravity(Gravity.TOP);
         exportOverlay.setBackgroundColor(bg);
-        // Upper area, level with where the viewer header / Export button sits.
-        exportOverlay.setPadding(dp(20), dp(76), dp(20), dp(24));
+        exportOverlay.setPadding(dp(20), dp(28), dp(20), dp(24));
         exportOverlay.setClickable(true);
         exportOverlay.setFocusable(true);
         exportOverlay.setVisibility(View.GONE);
 
-        // The one element that matters: slim line, then percent after its end.
+        // Header: app icon + Decks, divider under it.
+        LinearLayout header = new LinearLayout(this);
+        header.setOrientation(LinearLayout.HORIZONTAL);
+        header.setGravity(Gravity.CENTER_VERTICAL);
+        ImageView logo = new ImageView(this);
+        logo.setImageResource(R.mipmap.ic_launcher);
+        header.addView(logo, new LinearLayout.LayoutParams(dp(40), dp(40)));
+        TextView brand = new TextView(this);
+        brand.setText("Decks");
+        brand.setTextColor(text);
+        brand.setTextSize(24);
+        brand.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+        LinearLayout.LayoutParams brandParams = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        brandParams.leftMargin = dp(12);
+        header.addView(brand, brandParams);
+        exportOverlay.addView(header, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+        View divider = new View(this);
+        divider.setBackgroundColor(line);
+        LinearLayout.LayoutParams dividerParams = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, Math.max(1, dp(1)));
+        dividerParams.topMargin = dp(18);
+        exportOverlay.addView(divider, dividerParams);
+
+        TextView eyebrow = new TextView(this);
+        eyebrow.setText("EXPORT");
+        eyebrow.setTextColor(muted);
+        eyebrow.setTextSize(11);
+        eyebrow.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+        eyebrow.setLetterSpacing(0.12f);
+        LinearLayout.LayoutParams eyebrowParams = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        eyebrowParams.topMargin = dp(22);
+        exportOverlay.addView(eyebrow, eyebrowParams);
+
+        TextView title = new TextView(this);
+        title.setText("Export slides");
+        title.setTextColor(text);
+        title.setTextSize(28);
+        title.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+        LinearLayout.LayoutParams titleParams = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        titleParams.topMargin = dp(6);
+        exportOverlay.addView(title, titleParams);
+
+        // Format pills: PNG / JPG / PDF, selected one filled orange.
+        LinearLayout pills = new LinearLayout(this);
+        pills.setOrientation(LinearLayout.HORIZONTAL);
+        String[] formats = {"PNG", "JPG", "PDF"};
+        exportFormatPills = new TextView[formats.length];
+        for (int i = 0; i < formats.length; i++) {
+            TextView pill = new TextView(this);
+            pill.setText(formats[i]);
+            pill.setTextSize(16);
+            pill.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+            pill.setGravity(Gravity.CENTER);
+            LinearLayout.LayoutParams pillParams = new LinearLayout.LayoutParams(0, dp(46), 1f);
+            if (i > 0) pillParams.leftMargin = dp(10);
+            pills.addView(pill, pillParams);
+            exportFormatPills[i] = pill;
+        }
+        LinearLayout.LayoutParams pillsParams = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        pillsParams.topMargin = dp(20);
+        exportOverlay.addView(pills, pillsParams);
+
+        exportSelectionLabel = new TextView(this);
+        exportSelectionLabel.setTextColor(muted);
+        exportSelectionLabel.setTextSize(14);
+        LinearLayout.LayoutParams selectionParams = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        selectionParams.topMargin = dp(20);
+        exportOverlay.addView(exportSelectionLabel, selectionParams);
+
+        // The loading line: slim bar, then percent after its end.
         LinearLayout barRow = new LinearLayout(this);
         barRow.setOrientation(LinearLayout.HORIZONTAL);
         barRow.setGravity(Gravity.CENTER_VERTICAL);
         exportBar = new ExportProgressView(this, light);
-        barRow.addView(exportBar, new LinearLayout.LayoutParams(
-                0, dp(5), 1f));
+        barRow.addView(exportBar, new LinearLayout.LayoutParams(0, dp(8), 1f));
         exportPercent = new TextView(this);
         exportPercent.setText("0%");
         exportPercent.setTextColor(text);
-        exportPercent.setTextSize(14);
+        exportPercent.setTextSize(19);
         exportPercent.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
         exportPercent.setFontFeatureSettings("tnum");
         exportPercent.setGravity(Gravity.END);
         LinearLayout.LayoutParams percentParams = new LinearLayout.LayoutParams(
-                dp(52), LinearLayout.LayoutParams.WRAP_CONTENT);
+                dp(62), LinearLayout.LayoutParams.WRAP_CONTENT);
         percentParams.leftMargin = dp(10);
         barRow.addView(exportPercent, percentParams);
-        exportOverlay.addView(barRow, new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+        LinearLayout.LayoutParams barRowParams = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        barRowParams.topMargin = dp(34);
+        exportOverlay.addView(barRow, barRowParams);
 
         exportMessage = new TextView(this);
         exportMessage.setTextColor(muted);
-        exportMessage.setTextSize(12);
+        exportMessage.setTextSize(14);
         LinearLayout.LayoutParams messageParams = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        messageParams.topMargin = dp(10);
+        messageParams.topMargin = dp(12);
         exportOverlay.addView(exportMessage, messageParams);
 
         exportActionButton = new Button(this);
         exportActionButton.setAllCaps(false);
-        exportActionButton.setTextSize(13);
-        exportActionButton.setBackgroundColor(Color.TRANSPARENT);
-        exportActionButton.setPadding(dp(8), 0, 0, 0);
-        exportActionButton.setMinHeight(0);
-        exportActionButton.setMinimumHeight(0);
+        exportActionButton.setTextSize(16);
+        exportActionButton.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
         LinearLayout.LayoutParams buttonParams = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.WRAP_CONTENT, dp(40));
-        buttonParams.gravity = Gravity.END;
-        buttonParams.topMargin = dp(4);
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(48));
+        buttonParams.topMargin = dp(24);
         exportActionButton.setOnClickListener(view -> {
             if (exportOverlayDone) closeExportOverlay();
             else requestExportCancel();
@@ -820,15 +900,45 @@ public class MainActivity extends AppCompatActivity {
                 FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
     }
 
+    /** Highlights the active format pill; the others stay outlined. */
+    private void styleExportPills(String format) {
+        if (exportFormatPills == null) return;
+        boolean light = "light".equals(getPreferences(MODE_PRIVATE).getString("theme", "dark"));
+        int accent = light ? Color.rgb(185, 82, 48) : Color.rgb(232, 131, 90);
+        int text = light ? Color.rgb(39, 41, 32) : Color.rgb(245, 240, 232);
+        int line = light ? Color.rgb(209, 203, 187) : Color.rgb(74, 68, 58);
+        for (TextView pill : exportFormatPills) {
+            boolean selected = pill.getText().toString().equalsIgnoreCase(format);
+            GradientDrawable bg = new GradientDrawable();
+            bg.setCornerRadius(dp(9));
+            if (selected) {
+                bg.setColor(accent);
+                pill.setTextColor(Color.rgb(24, 18, 12));
+            } else {
+                bg.setColor(Color.TRANSPARENT);
+                bg.setStroke(Math.max(1, dp(1)), line);
+                pill.setTextColor(text);
+            }
+            pill.setBackground(bg);
+        }
+    }
+
     private void styleExportButton(boolean primary) {
         boolean light = "light".equals(getPreferences(MODE_PRIVATE).getString("theme", "dark"));
-        int accent = light ? Color.rgb(185, 82, 48) : Color.rgb(226, 139, 100);
-        int muted = light ? Color.rgb(105, 109, 96) : Color.rgb(180, 181, 168);
-        exportActionButton.setBackgroundColor(Color.TRANSPARENT);
-        exportActionButton.setTextColor(primary ? accent : muted);
-        exportActionButton.setTypeface(primary
-                ? android.graphics.Typeface.DEFAULT_BOLD
-                : android.graphics.Typeface.DEFAULT);
+        int accent = light ? Color.rgb(185, 82, 48) : Color.rgb(232, 131, 90);
+        int text = light ? Color.rgb(39, 41, 32) : Color.rgb(245, 240, 232);
+        int line = light ? Color.rgb(209, 203, 187) : Color.rgb(74, 68, 58);
+        GradientDrawable bg = new GradientDrawable();
+        bg.setCornerRadius(dp(9));
+        if (primary) {
+            bg.setColor(accent);
+            exportActionButton.setTextColor(Color.rgb(24, 18, 12));
+        } else {
+            bg.setColor(Color.TRANSPARENT);
+            bg.setStroke(Math.max(1, dp(1)), line);
+            exportActionButton.setTextColor(text);
+        }
+        exportActionButton.setBackground(bg);
         exportActionButton.setEnabled(true);
     }
 
@@ -906,8 +1016,8 @@ public class MainActivity extends AppCompatActivity {
                 // right inside the fill, so the slim line feels fast.
                 Paint stripe = new Paint(Paint.ANTI_ALIAS_FLAG);
                 stripe.setColor(Color.argb(120, 255, 255, 255));
-                float spacing = getHeight() * 3.2f;
-                float band = getHeight() * 1.1f;
+                float spacing = getHeight() * 1.6f;
+                float band = getHeight() * 0.55f;
                 float phase = (System.currentTimeMillis() % 420) / 420f * spacing;
                 android.graphics.Path path = new android.graphics.Path();
                 for (float x = -spacing + phase; x < fillWidth + spacing; x += spacing) {
@@ -922,6 +1032,10 @@ public class MainActivity extends AppCompatActivity {
                 postInvalidateOnAnimation();
             }
             canvas.restore();
+            // Small dot riding the end of the fill, as in the preview.
+            Paint dot = new Paint(Paint.ANTI_ALIAS_FLAG);
+            dot.setColor(light ? Color.rgb(160, 152, 132) : Color.rgb(96, 86, 72));
+            canvas.drawCircle(Math.min(fillWidth, getWidth() - radius), radius, radius * 1.7f, dot);
         }
     }
 

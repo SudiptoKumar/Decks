@@ -546,7 +546,7 @@ async function exportSelected() {
   // capture stage and viewer scrolling happen underneath it, never visible,
   // and the export sheet no longer flickers in and out per slide. The sheet
   // bar mirrors progress for the done/error state shown after overlay closes.
-  const overlayShown = nativeExportOverlay('showExportProgress', exportFormat.toUpperCase(), total) === true;
+  const overlayShown = nativeExportOverlay('showExportProgress', exportFormat.toUpperCase(), total, slideCount) === true;
   if (overlayShown) $('export-panel').classList.add('hidden');
   setExportProgress('working', 0, total, `Preparing ${exportFormat.toUpperCase()} export…`);
   try {
