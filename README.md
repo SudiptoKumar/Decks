@@ -6,7 +6,7 @@
 
 **Present PowerPoint slides from your phone — offline, private, and small.**
 
-Decks is a lightweight Android viewer for local `.pptx` presentations. Open a file, read slides in a continuous view, present full screen with tap or swipe, and export slides as images. Everything happens on your device: no account, no cloud upload, no internet required.
+Decks is a lightweight Android viewer for local `.pptx` presentations. Open a file, read slides in a continuous view, present full screen with tap or swipe, and export slides as images or a full-slide PDF. Everything happens on your device: no account, no cloud upload, no internet required.
 
 <p>
   <a href="https://github.com/SudiptoKumar/Decks/releases/latest/download/Decks-1.0.1.apk"><strong>Download Decks for Android</strong></a>
@@ -44,7 +44,7 @@ Decks is a lightweight Android viewer for local `.pptx` presentations. Open a fi
 - **Presentation mode** — tap Present and Decks auto-rotates to landscape, full-screen, one slide fitted to your screen, system bars hidden and screen kept awake. Tap the left or right half or swipe to change slides with no controls on screen; press the Android Back button to show the Exit button, slide counter, and previous/next controls, and Back again to hide them.
 - **Continuous slide view** — scroll through the whole presentation in document order.
 - **Zoom and navigation** — pinch to zoom, use zoom buttons, or jump with previous/next controls.
-- **Slide export** — save selected slides as PNG or JPG to `Download/Decks/<Presentation Name>/`.
+- **Slide export** — save selected slides as PNG or JPG images to `Download/Decks/<Presentation Name>/`, or export a **full-slide PDF** (complete slide on every page, nothing cropped, page size matches the slide aspect ratio) to `Download/Decks/<Presentation Name>.pdf`. All slides are selected by default.
 - **Open from anywhere** — pick a `.pptx` file in the app, or tap a PPTX file in your file manager and choose Decks.
 - **Recent presentations** — reopen recent files while Android's saved permission remains valid.
 - **Show or hide the app icon** — a Settings toggle controls whether the Decks icon appears on your home screen and app drawer. Hidden Decks still opens from PPTX file taps, where you can turn the icon back on.
@@ -68,7 +68,7 @@ Android may show a warning because the app is installed outside the Play Store. 
 - Android's Storage Access Framework provides access to the presentation you select; the file is copied to the app cache so the renderer can read it in chunks.
 - Presentation mode auto-rotates to landscape and clones the current rendered slide into a full-screen stage fitted to the screen; controls stay hidden while you tap or swipe between slides, the Android Back button shows or hides them, and Exit restores your orientation, scroll position, zoom, and slide.
 - The home-screen icon is a launcher activity-alias; Settings enables or disables that alias while the main activity keeps handling PPTX file taps.
-- Image export is handled by Android-native code through MediaStore.
+- Image and PDF export are handled by Android-native code through MediaStore. For PDF, each selected slide is captured complete — fitted full-screen with no app header or controls — and written as one full page per slide at the slide aspect ratio.
 
 ## Privacy and safety
 

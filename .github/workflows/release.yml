@@ -46,7 +46,7 @@ jobs:
 
           - Continuous slide view with zoom and previous/next navigation
           - **Presentation mode**: Present auto-rotates to landscape; tap or swipe to change slides with controls hidden, Android Back shows Exit, slide counter, and previous/next controls
-          - Export selected slides as PNG or JPG to Downloads/Decks
+          - Export selected slides as PNG or JPG images, or as a full-slide PDF (complete slide per page, nothing cropped) to Downloads/Decks/<Presentation Name>.pdf
           - Recent presentations, light and dark themes
           - Settings: show or hide the home-screen icon, theme, About, and developer information (GitHub and Portfolio, no URLs shown)
           - Zoomed-out app icon that fits round and squircle launcher masks; clean home screen with no footer

@@ -8,7 +8,10 @@ import android.content.pm.ActivityInfo;
 import android.graphics.Color;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
+import android.graphics.Paint;
 import android.graphics.Rect;
+import android.graphics.RectF;
+import android.graphics.pdf.PdfDocument;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.Build;
@@ -206,6 +209,10 @@ public class MainActivity extends AppCompatActivity {
 
     /** JavaScript bridge for the viewer's document, theme, navigation, and export operations. */
     private final class NativeBridge {
+        private PdfDocument pdfDocument;
+        private int pdfPageCount;
+        private String pdfName = "Presentation";
+
         /** Opens an allowlisted developer link (GitHub or portfolio) in the browser. */
         @JavascriptInterface
         public void openUrl(String key) {
@@ -355,28 +362,132 @@ public class MainActivity extends AppCompatActivity {
                                       double x, double y, double width, double height, double viewportWidth) {
             runOnUiThread(() -> {
                 String result = "ERROR:Could not capture this slide.";
-                Bitmap full = null;
+                Bitmap cropped = null;
                 try {
-                    if (webView == null || width <= 0 || height <= 0 || viewportWidth <= 0) throw new IllegalArgumentException("Slide dimensions are invalid.");
-                    float scale = webView.getWidth() / (float) viewportWidth;
-                    full = Bitmap.createBitmap(webView.getWidth(), webView.getHeight(), Bitmap.Config.ARGB_8888);
-                    webView.draw(new Canvas(full));
-                    int left = Math.max(0, Math.min(full.getWidth() - 1, (int) Math.floor(x * scale)));
-                    int top = Math.max(0, Math.min(full.getHeight() - 1, (int) Math.floor(y * scale)));
-                    int right = Math.max(left + 1, Math.min(full.getWidth(), (int) Math.ceil((x + width) * scale)));
-                    int bottom = Math.max(top + 1, Math.min(full.getHeight(), (int) Math.ceil((y + height) * scale)));
-                    Bitmap cropped = Bitmap.createBitmap(full, left, top, right - left, bottom - top);
+                    cropped = captureRectBitmap(x, y, width, height, viewportWidth);
                     result = saveBitmap(cropped, folderName, fileName, "jpg".equalsIgnoreCase(format) ? Bitmap.CompressFormat.JPEG : Bitmap.CompressFormat.PNG);
-                    if (cropped != full) cropped.recycle();
                 } catch (Exception exception) {
                     result = "ERROR:" + safeMessage(exception);
                 } finally {
-                    if (full != null && !full.isRecycled()) full.recycle();
+                    if (cropped != null && !cropped.isRecycled()) cropped.recycle();
                 }
                 String safeId = org.json.JSONObject.quote(requestId == null ? "" : requestId);
                 String safeResult = org.json.JSONObject.quote(result);
                 if (webView != null) webView.evaluateJavascript("window.Decks && window.Decks.onNativeCaptureResult(" + safeId + "," + safeResult + ")", null);
             });
+        }
+
+
+        /** Crops the WebView drawing surface to a CSS-pixel rectangle. */
+        private Bitmap captureRectBitmap(double x, double y, double width, double height, double viewportWidth) {
+            if (webView == null || width <= 0 || height <= 0 || viewportWidth <= 0) throw new IllegalArgumentException("Slide dimensions are invalid.");
+            float scale = webView.getWidth() / (float) viewportWidth;
+            Bitmap full = Bitmap.createBitmap(webView.getWidth(), webView.getHeight(), Bitmap.Config.ARGB_8888);
+            try {
+                webView.draw(new Canvas(full));
+                int left = Math.max(0, Math.min(full.getWidth() - 1, (int) Math.floor(x * scale)));
+                int top = Math.max(0, Math.min(full.getHeight() - 1, (int) Math.floor(y * scale)));
+                int right = Math.max(left + 1, Math.min(full.getWidth(), (int) Math.ceil((x + width) * scale)));
+                int bottom = Math.max(top + 1, Math.min(full.getHeight(), (int) Math.ceil((y + height) * scale)));
+                return Bitmap.createBitmap(full, left, top, right - left, bottom - top);
+            } finally {
+                full.recycle();
+            }
+        }
+
+        /** Starts a full-slide PDF export; pages are added with captureSlideToPdf. */
+        @JavascriptInterface
+        public String beginPdfExport(String presentationName) {
+            try {
+                cancelPdfExport();
+                pdfDocument = new PdfDocument();
+                pdfPageCount = 0;
+                pdfName = safePathPart(presentationName, "Presentation");
+                return "OK";
+            } catch (Exception exception) {
+                return "ERROR:" + safeMessage(exception);
+            }
+        }
+
+        /**
+         * Captures one complete slide rectangle and adds it as a full PDF page at
+         * the slide's aspect ratio, with no app header, controls, or cropping.
+         */
+        @JavascriptInterface
+        public void captureSlideToPdf(String requestId, double x, double y, double width, double height, double viewportWidth) {
+            runOnUiThread(() -> {
+                String result = "ERROR:Could not add this slide to the PDF.";
+                Bitmap cropped = null;
+                try {
+                    if (pdfDocument == null) throw new IllegalStateException("PDF export has not started.");
+                    cropped = captureRectBitmap(x, y, width, height, viewportWidth);
+                    int pageWidth = 960;
+                    int pageHeight = Math.max(1, Math.round(pageWidth * (float) cropped.getHeight() / cropped.getWidth()));
+                    PdfDocument.Page page = pdfDocument.startPage(
+                            new PdfDocument.PageInfo.Builder(pageWidth, pageHeight, ++pdfPageCount).create());
+                    Paint paint = new Paint(Paint.FILTER_BITMAP_FLAG);
+                    page.getCanvas().drawBitmap(cropped, null, new RectF(0, 0, pageWidth, pageHeight), paint);
+                    pdfDocument.finishPage(page);
+                    result = "OK";
+                } catch (Exception exception) {
+                    result = "ERROR:" + safeMessage(exception);
+                } finally {
+                    if (cropped != null && !cropped.isRecycled()) cropped.recycle();
+                }
+                String safeId = org.json.JSONObject.quote(requestId == null ? "" : requestId);
+                String safeResult = org.json.JSONObject.quote(result);
+                if (webView != null) webView.evaluateJavascript("window.Decks && window.Decks.onNativeCaptureResult(" + safeId + "," + safeResult + ")", null);
+            });
+        }
+
+        /** Writes the finished PDF to Downloads/Decks/<Presentation Name>.pdf. */
+        @JavascriptInterface
+        public String finishPdfExport() {
+            try {
+                if (pdfDocument == null || pdfPageCount == 0) throw new IllegalStateException("No slides were added to the PDF.");
+                String safeName = pdfName.toLowerCase(Locale.ROOT).endsWith(".pdf") ? pdfName : pdfName + ".pdf";
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    ContentValues values = new ContentValues();
+                    values.put(MediaStore.MediaColumns.DISPLAY_NAME, safeName);
+                    values.put(MediaStore.MediaColumns.MIME_TYPE, "application/pdf");
+                    values.put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/Decks");
+                    values.put(MediaStore.MediaColumns.IS_PENDING, 1);
+                    Uri uri = getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values);
+                    if (uri == null) throw new IllegalStateException("Android could not create the PDF file.");
+                    try (OutputStream output = getContentResolver().openOutputStream(uri)) {
+                        if (output == null) throw new IllegalStateException("Could not open the PDF file.");
+                        pdfDocument.writeTo(output);
+                    } catch (Exception error) {
+                        getContentResolver().delete(uri, null, null);
+                        throw error;
+                    }
+                    ContentValues ready = new ContentValues();
+                    ready.put(MediaStore.MediaColumns.IS_PENDING, 0);
+                    getContentResolver().update(uri, ready, null, null);
+                } else {
+                    File downloads = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS);
+                    File directory = new File(downloads, "Decks");
+                    if (!directory.exists() && !directory.mkdirs()) throw new IllegalStateException("Could not create the Downloads folder.");
+                    try (FileOutputStream output = new FileOutputStream(new File(directory, safeName))) {
+                        pdfDocument.writeTo(output);
+                    }
+                }
+                return "OK";
+            } catch (Exception exception) {
+                return "ERROR:" + safeMessage(exception);
+            } finally {
+                cancelPdfExport();
+            }
+        }
+
+        /** Discards an unfinished PDF export. */
+        @JavascriptInterface
+        public void cancelPdfExport() {
+            if (pdfDocument != null) {
+                try { pdfDocument.close(); } catch (Exception ignored) {}
+                pdfDocument = null;
+            }
+            pdfPageCount = 0;
         }
 
         /** Writes a bitmap through MediaStore on modern Android, or Downloads on older versions. */

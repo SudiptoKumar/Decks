@@ -330,7 +330,7 @@ function updateExportSelection() {
   $('selection-count').textContent = `${selectedSlides.size} of ${slideCount} selected`;
   $('export-start').disabled = selectedSlides.size === 0 || isExporting;
   $('select-all').textContent = selectedSlides.size === slideCount ? 'Clear selection' : 'Select all';
-  $('export-start').textContent = isExporting ? 'Exporting…' : `Export ${selectedSlides.size} slide${selectedSlides.size === 1 ? '' : 's'}`;
+  $('export-start').textContent = isExporting ? 'Exporting…' : exportFormat === 'pdf' ? 'Export PDF' : `Export ${selectedSlides.size} slide${selectedSlides.size === 1 ? '' : 's'}`;
 }
 function inlineTreeStyles(source, clone) {
   if (source.nodeType === 1 && clone.nodeType === 1) {
@@ -364,14 +364,68 @@ async function captureSlideNative(slide, index, folder, format) {
 }
 const captureCallbacks = Object.create(null);
 
+async function captureFullSlideToPdf(slide, index) {
+  // Clone the complete slide into a full-screen stage fitted to the viewport so
+  // the whole slide is captured — nothing cropped, no header or controls — even
+  // when the slide is larger than the viewport or the viewer is zoomed.
+  const rect = slide.getBoundingClientRect();
+  const scale = zoom / 100;
+  const baseWidth = rect.width / scale;
+  const baseHeight = rect.height / scale;
+  if (!baseWidth || !baseHeight) throw new Error(`Slide ${index + 1} is not laid out yet. Please try again.`);
+  const fit = Math.min(window.innerWidth / baseWidth, window.innerHeight / baseHeight);
+  const overlay = document.createElement('div');
+  overlay.className = 'present-mode';
+  overlay.style.zIndex = '60';
+  const stageEl = document.createElement('div');
+  stageEl.className = 'present-stage';
+  const wrap = document.createElement('div');
+  wrap.className = 'present-slide';
+  wrap.style.width = `${baseWidth * fit}px`;
+  wrap.style.height = `${baseHeight * fit}px`;
+  const clone = slide.cloneNode(true);
+  clone.classList.add('present-slide-inner');
+  clone.removeAttribute('id');
+  clone.querySelectorAll('[id]').forEach(node => node.removeAttribute('id'));
+  clone.style.width = `${baseWidth}px`;
+  clone.style.height = `${baseHeight}px`;
+  clone.style.margin = '0';
+  clone.style.transform = `scale(${fit})`;
+  wrap.append(clone);
+  stageEl.append(wrap);
+  overlay.append(stageEl);
+  document.body.append(overlay);
+  try {
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    const captureRect = wrap.getBoundingClientRect();
+    if (!captureRect.width || !captureRect.height) throw new Error(`Slide ${index + 1} is not laid out yet. Please try again.`);
+    const requestId = `pdf-slide-${index}-${Date.now()}`;
+    await new Promise((resolve, reject) => {
+      const timeout = setTimeout(() => { delete captureCallbacks[requestId]; reject(new Error('Timed out while capturing the slide.')); }, 15000);
+      captureCallbacks[requestId] = result => {
+        clearTimeout(timeout); delete captureCallbacks[requestId];
+        if (result === 'OK') resolve(true); else reject(new Error((result || 'Could not add this slide to the PDF.').replace(/^ERROR:/, '')));
+      };
+      window.DecksNative.captureSlideToPdf(requestId, captureRect.left, captureRect.top, captureRect.width, captureRect.height, window.innerWidth);
+    });
+  } finally {
+    overlay.remove();
+  }
+}
+
 async function exportSelected() {
   if (isExporting || !selectedSlides.size) return;
   isExporting = true; updateExportSelection();
   const indexes = [...selectedSlides].sort((a,b) => a-b);
   const folder = ( $('document-name').textContent || 'Presentation.pptx').replace(/\.pptx$/i, '').trim() || 'Presentation';
+  const isPdf = exportFormat === 'pdf';
   let done = 0;
   const previousTop = slideArea.scrollTop, previousLeft = slideArea.scrollLeft, previousZoom = zoom, previousSlide = currentSlide;
   try {
+    if (isPdf) {
+      const begin = window.DecksNative.beginPdfExport ? window.DecksNative.beginPdfExport(folder) : 'ERROR:PDF export is not available.';
+      if (begin !== 'OK') throw new Error((begin || 'Could not start PDF export.').replace(/^ERROR:/, ''));
+    }
     for (const index of indexes) {
       $('export-progress').textContent = `Rendering slide ${index + 1} of ${slideCount}…`;
       await activeViewer.goToSlide(index, {behavior:'instant', block:'start'});
@@ -379,24 +433,45 @@ async function exportSelected() {
       let slide = findRenderedSlide(index);
       if (!slide) { await new Promise(resolve => setTimeout(resolve, 120)); slide = findRenderedSlide(index); }
       if (!slide) throw new Error(`Slide ${index + 1} is not available for export.`);
-      slide.scrollIntoView({behavior:'instant', block:'start'});
-      await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-      // The export panel's translucent backdrop dims the WebView drawing surface.
-      // Hide it only during native capture, then restore it for progress feedback.
-      const exportPanel = $('export-panel');
-      exportPanel.classList.add('hidden');
-      try {
-        await captureSlideNative(slide, index, folder, exportFormat);
-      } finally {
-        exportPanel.classList.remove('hidden');
+      if (isPdf) {
+        const exportPanel = $('export-panel');
+        exportPanel.classList.add('hidden');
+        try {
+          await captureFullSlideToPdf(slide, index);
+        } finally {
+          exportPanel.classList.remove('hidden');
+        }
+        done++;
+        $('export-progress').textContent = `Added ${done} of ${indexes.length} full slides to the PDF…`;
+      } else {
+        slide.scrollIntoView({behavior:'instant', block:'start'});
+        await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+        // The export panel's translucent backdrop dims the WebView drawing surface.
+        // Hide it only during native capture, then restore it for progress feedback.
+        const exportPanel = $('export-panel');
+        exportPanel.classList.add('hidden');
+        try {
+          await captureSlideNative(slide, index, folder, exportFormat);
+        } finally {
+          exportPanel.classList.remove('hidden');
+        }
+        done++;
+        $('export-progress').textContent = `Saved ${done} of ${indexes.length} images to Downloads/Decks/${folder}/`;
       }
-      done++;
-      $('export-progress').textContent = `Saved ${done} of ${indexes.length} images to Downloads/Decks/${folder}/`;
       await new Promise(resolve => setTimeout(resolve, 0));
     }
-    $('export-progress').textContent = `Done — ${done} image${done === 1 ? '' : 's'} saved to Downloads/Decks/${folder}/`;
+    if (isPdf) {
+      const finish = window.DecksNative.finishPdfExport ? window.DecksNative.finishPdfExport() : 'ERROR:PDF export is not available.';
+      if (finish !== 'OK') throw new Error((finish || 'Could not save the PDF.').replace(/^ERROR:/, ''));
+      $('export-progress').textContent = `Done — PDF with ${done} full slide${done === 1 ? '' : 's'} saved to Downloads/Decks/${folder}.pdf`;
+    } else {
+      $('export-progress').textContent = `Done — ${done} image${done === 1 ? '' : 's'} saved to Downloads/Decks/${folder}/`;
+    }
   } catch (error) {
-    $('export-progress').textContent = `Export stopped: ${error?.message || 'Unknown error'}. ${done} image${done === 1 ? '' : 's'} saved.`;
+    if (isPdf && window.DecksNative.cancelPdfExport) window.DecksNative.cancelPdfExport();
+    $('export-progress').textContent = isPdf
+      ? `Export stopped: ${error?.message || 'Unknown error'}. No PDF was saved.`
+      : `Export stopped: ${error?.message || 'Unknown error'}. ${done} image${done === 1 ? '' : 's'} saved.`;
   } finally {
     const restoreZoom = previousZoom; zoom = 100; container.style.transform = 'scale(1)'; stage.style.width = ''; stage.style.height = ''; applyZoom(restoreZoom, slideArea.getBoundingClientRect().left, slideArea.getBoundingClientRect().top);
     slideArea.scrollLeft = previousLeft; slideArea.scrollTop = previousTop;
@@ -507,6 +582,7 @@ $('select-all').addEventListener('click', () => {
 document.querySelectorAll('.format-option').forEach(button => button.addEventListener('click', () => {
   exportFormat = button.dataset.format;
   document.querySelectorAll('.format-option').forEach(option => option.classList.toggle('selected', option === button));
+  updateExportSelection();
 }));
 $('theme-toggle').addEventListener('click', () => applyTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'));
 document.querySelectorAll('[data-open-url]').forEach(button => {
