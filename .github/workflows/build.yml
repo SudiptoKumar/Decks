@@ -1,0 +1,38 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: gradle
+      - uses: android-actions/setup-android@v3
+      - name: Install Android SDK 36
+        run: sdkmanager "platforms;android-36" "build-tools;36.0.0"
+      - name: Check viewer JavaScript
+        run: node --check app/src/main/assets/viewer/viewer.js
+      - name: Build APK
+        run: bash gradlew :app:assembleRelease --stacktrace
+      - name: Prepare APK
+        run: |
+          mkdir -p dist
+          cp app/build/outputs/apk/release/*.apk dist/Decks-1.0.0.apk
+          ls -lh dist/
+          sha256sum dist/Decks-1.0.0.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Decks-1.0.0-apk
+          path: dist/Decks-1.0.0.apk

@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <meta name="color-scheme" content="dark">
+  <title>Decks</title>
+  <link rel="stylesheet" href="./viewer.css">
+</head>
+<body>
+  <main id="home" class="screen home-screen">
+    <header class="brand-row">
+      <div class="brand-lockup">
+        <div class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 512 512"><rect x="82" y="84" width="348" height="228" rx="28" fill="none" stroke="currentColor" stroke-width="34"/><rect x="150" y="200" width="40" height="52" rx="8" fill="currentColor"/><rect x="222" y="160" width="40" height="92" rx="8" fill="currentColor"/><rect x="294" y="184" width="40" height="68" rx="8" fill="currentColor"/><path d="M256 312 L150 440 M256 312 L362 440 M256 312 L256 440" stroke="currentColor" stroke-width="30" stroke-linecap="round" fill="none"/></svg>
+        </div>
+        <span class="brand-name">Decks</span>
+      </div>
+      <div class="header-tools">
+        <button id="theme-toggle" class="theme-toggle" type="button" aria-label="Toggle theme">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v2m0 14v2M3 12h2m14 0h2M5.64 5.64l1.42 1.42m9.88 9.88 1.42 1.42m0-12.72-1.42 1.42m-9.88 9.88-1.42 1.42"/><circle cx="12" cy="12" r="4"/></svg>
+        </button>
+        <button id="settings-open" class="theme-toggle" type="button" aria-label="Open settings">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06A1.7 1.7 0 0 0 15 19.4a1.7 1.7 0 0 0-1 1.55V21a2 2 0 1 1-4 0v-.09A1.7 1.7 0 0 0 9 19.4a1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.7 1.7 0 0 0 4.6 15a1.7 1.7 0 0 0-1.55-1H3a2 2 0 1 1 0-4h.09A1.7 1.7 0 0 0 4.6 9a1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.7 1.7 0 0 0 9 4.6a1.7 1.7 0 0 0 1-1.55V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1 1.51 1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.7 1.7 0 0 0 19.4 9c.24.6.86 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.51 1Z"/></svg>
+        </button>
+      </div>
+    </header>
+    <section class="home-main">
+      <div class="home-label">PRESENTATION VIEWER</div>
+      <h1>Open a<br><em>presentation.</em></h1>
+      <p>Read and present PowerPoint slides on your device. Your files stay yours.</p>
+      <button id="open-file" class="open-document" type="button">
+        <span class="open-symbol" aria-hidden="true">＋</span>
+        <span class="open-copy"><strong>Choose a PPTX file</strong><small>Browse device storage</small></span>
+        <svg class="open-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+      </button>
+      <section class="recent-section" aria-label="Recently opened presentations">
+        <div class="recent-heading"><strong>Recently opened</strong><span>ON THIS DEVICE</span></div>
+        <div id="recent-files" class="recent-files"><p class="recent-empty">Your opened presentations will appear here.</p></div>
+      </section>
+    </section>
+    <footer class="home-footer"><span>Decks</span><span class="footer-links"><button id="settings-open-footer" class="footer-about" type="button">Settings</button><button id="about-open" class="footer-about" type="button">About Decks</button></span></footer>
+
+    <section id="settings-panel" class="about-panel hidden" aria-label="Settings">
+      <div class="about-sheet settings-sheet">
+        <div class="about-top"><span class="about-kicker">SETTINGS</span><button id="settings-close" class="icon-button" type="button" aria-label="Close settings"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div>
+        <h2>Settings</h2>
+        <div class="setting-row">
+          <span class="setting-copy"><strong>Show app icon on home screen</strong><small id="launcher-note">Decks icon is visible on your home screen and app drawer.</small></span>
+          <label class="switch"><input id="launcher-toggle" type="checkbox" checked><span class="switch-track" aria-hidden="true"></span></label>
+        </div>
+        <p class="setting-help">If you hide the icon, Decks still opens when you tap a PPTX file. Open it that way, then turn this setting back on to show the icon again.</p>
+        <div class="setting-row">
+          <span class="setting-copy"><strong>Theme</strong><small>Light or dark interface.</small></span>
+          <span class="theme-choice">
+            <button id="theme-light" class="theme-option" type="button">Light</button>
+            <button id="theme-dark" class="theme-option" type="button">Dark</button>
+          </span>
+        </div>
+        <div class="developer-box">
+          <span class="about-kicker">DEVELOPER</span>
+          <strong class="developer-name">Sudipto Kumar (Karn)</strong>
+          <button class="about-repo" type="button" data-open-url="profile"><span>GitHub · github.com/SudiptoKumar</span><span>↗</span></button>
+          <button class="about-repo" type="button" data-open-url="portfolio"><span>Portfolio · sudiptokumar.vercel.app</span><span>↗</span></button>
+          <button class="about-repo" type="button" data-open-url="github"><span>Decks source code</span><span>↗</span></button>
+          <span class="about-version">Decks 1.0.0 · Android</span>
+          <p class="credits-note">Open source: original viewer code under the MIT License; PPTX rendering by @aiden0z/pptx-renderer under Apache License 2.0. Full notices are in the source repository.</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="about-panel" class="about-panel hidden" aria-label="About Decks">
+      <div class="about-sheet">
+        <div class="about-top"><span class="about-kicker">ABOUT</span><button id="about-close" class="icon-button" type="button" aria-label="Close about section"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div>
+        <h2>Small by design.</h2>
+        <p>Decks is a lightweight PowerPoint viewer for Android. Open local .pptx files, read slides in a continuous view, present full screen, and export selected slides as PNG or JPG.</p>
+        <p>Presentations are processed on your device. Decks does not require an account or upload your files to a server.</p>
+        <p>Developed by <strong>Sudipto Kumar (Karn)</strong>.</p>
+        <button class="about-repo" type="button" data-open-url="github"><span>View project on GitHub</span><span>↗</span></button>
+        <button class="about-repo" type="button" data-open-url="portfolio"><span>Developer portfolio</span><span>↗</span></button>
+        <span class="about-version">Decks 1.0.0 · Android</span>
+      </div>
+    </section>
+  </main>
+
+  <main id="viewer-screen" class="screen viewer-screen hidden">
+    <header class="viewer-header">
+      <button id="back-home" class="icon-button back-button" aria-label="Back to home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5m7 7-7-7 7-7"/></svg></button>
+      <div class="document-heading"><strong id="document-name">Presentation.pptx</strong><span id="document-status">Preparing slides…</span></div>
+      <div class="header-actions"><button id="present-open" class="small-button present-button" type="button">Present</button><button id="export-open" class="small-button" type="button">Export</button><button id="open-another" class="small-button" type="button">Open</button></div>
+    </header>
+    <div id="loading" class="loading-panel"><div class="spinner"></div><strong id="loading-title">Opening presentation</strong><span id="loading-message">Reading your local file…</span></div>
+    <div id="error-panel" class="error-panel hidden"><div class="error-symbol">!</div><h2>Couldn't render this file</h2><p id="error-message">Check that this is a valid PowerPoint presentation.</p><button id="try-again" class="primary-button" type="button">Choose another file</button></div>
+    <section id="slide-area" class="slide-area hidden">
+      <div id="pptx-stage" class="pptx-stage"><div id="pptx-container" class="pptx-container"></div></div>
+    </section>
+    <nav id="viewer-controls" class="viewer-controls hidden" aria-label="Slide controls">
+      <button id="previous-slide" class="nav-button" type="button" aria-label="Previous slide">‹</button>
+      <div class="slide-indicator"><span id="slide-number">1</span><span class="indicator-divider">/</span><span id="slide-total">1</span></div>
+      <button id="next-slide" class="nav-button" type="button" aria-label="Next slide">›</button>
+      <span class="controls-divider"></span>
+      <button id="zoom-out" class="zoom-button" type="button" aria-label="Zoom out">−</button>
+      <span id="zoom-label" class="zoom-label">100%</span>
+      <button id="zoom-in" class="zoom-button" type="button" aria-label="Zoom in">＋</button>
+    </nav>
+    <section id="export-panel" class="export-panel hidden" aria-label="Export slides">
+      <div class="export-sheet">
+        <div class="export-heading"><div><span class="eyebrow-label">DECKS / EXPORT</span><h2>Export slides</h2><p id="export-subtitle">Choose slides and image format.</p></div><button id="export-close" class="icon-button" aria-label="Close export">×</button></div>
+        <div class="format-row"><button class="format-option selected" data-format="png" type="button"><strong>PNG</strong><span>Best quality</span></button><button class="format-option" data-format="jpg" type="button"><strong>JPG</strong><span>Smaller files</span></button></div>
+        <div class="selection-row"><strong>Select slides</strong><button id="select-all" class="text-button" type="button">Select all</button></div>
+        <div id="slide-selection" class="slide-selection"></div>
+        <div class="export-footer"><span id="selection-count">0 selected</span><button id="export-start" class="primary-button" type="button" disabled>Export selected slides</button></div>
+        <p id="export-progress" class="export-progress" aria-live="polite"></p>
+      </div>
+    </section>
+    <section id="present-mode" class="present-mode hidden" aria-label="Presentation mode">
+      <div id="present-stage" class="present-stage"></div>
+      <div id="present-overlay" class="present-overlay">
+        <button id="present-exit" class="present-exit" type="button" aria-label="Exit presentation">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg><span>Exit</span>
+        </button>
+        <span id="present-counter" class="present-counter">1 / 1</span>
+        <span class="present-nav">
+          <button id="present-prev" class="present-nav-button" type="button" aria-label="Previous slide">‹</button>
+          <button id="present-next" class="present-nav-button" type="button" aria-label="Next slide">›</button>
+        </span>
+      </div>
+    </section>
+  </main>
+  <script type="module" src="./viewer.js"></script>
+</body>
+</html>
