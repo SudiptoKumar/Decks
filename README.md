@@ -9,14 +9,14 @@
 Decks is a lightweight Android viewer for local `.pptx` presentations. Open a file, read slides in a continuous view, present full screen with tap or swipe, and export slides as images. Everything happens on your device: no account, no cloud upload, no internet required.
 
 <p>
-  <a href="https://github.com/SudiptoKumar/Decks/releases/latest/download/Decks-1.0.0.apk"><strong>Download Decks for Android</strong></a>
+  <a href="https://github.com/SudiptoKumar/Decks/releases/latest/download/Decks-1.0.1.apk"><strong>Download Decks for Android</strong></a>
   &nbsp;·&nbsp;
   <a href="https://github.com/SudiptoKumar/Decks/releases">All releases</a>
   &nbsp;·&nbsp;
   <a href="https://github.com/SudiptoKumar/Decks/issues">Report a bug</a>
 </p>
 
-<a href="https://github.com/SudiptoKumar/Decks/releases/latest/download/Decks-1.0.0.apk"><img alt="Download APK" src="https://img.shields.io/badge/Download-Android%20APK-B95230?style=for-the-badge&logo=android&logoColor=white"></a>
+<a href="https://github.com/SudiptoKumar/Decks/releases/latest/download/Decks-1.0.1.apk"><img alt="Download APK" src="https://img.shields.io/badge/Download-Android%20APK-B95230?style=for-the-badge&logo=android&logoColor=white"></a>
 <a href="https://github.com/SudiptoKumar/Decks/blob/main/LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/License-MIT-22251F?style=for-the-badge"></a>
 <img alt="Platform: Android" src="https://img.shields.io/badge/Platform-Android-22251F?style=for-the-badge&logo=android&logoColor=white">
 <img alt="Offline" src="https://img.shields.io/badge/Offline-No%20account%20needed-22251F?style=for-the-badge">
@@ -31,16 +31,17 @@ Decks is a lightweight Android viewer for local `.pptx` presentations. Open a fi
   <tr>
     <td align="center"><img src="screenshots/home.png" alt="Decks home screen" width="100%"><br><sub>Home</sub></td>
     <td align="center"><img src="screenshots/viewer.png" alt="Decks slide viewer" width="100%"><br><sub>Slide viewer</sub></td>
-    <td align="center"><img src="screenshots/present.png" alt="Decks presentation mode" width="100%"><br><sub>Presentation mode</sub></td>
-    <td align="center"><img src="screenshots/settings.png" alt="Decks settings and developer information" width="100%"><br><sub>Settings</sub></td>
+    <td align="center"><img src="screenshots/settings.png" alt="Decks settings, About, and developer information" width="100%"><br><sub>Settings</sub></td>
   </tr>
 </table>
+
+<p align="center"><img src="screenshots/present.png" alt="Decks presentation mode in landscape with controls hidden" width="100%"><br><sub>Presentation mode — landscape, controls hidden until Back is pressed</sub></p>
 
 <sub>Screenshots show the Decks interface with a sample presentation.</sub>
 
 ## Features
 
-- **Presentation mode** — full-screen, one slide fitted to your screen, system bars hidden and screen kept awake. Tap the left or right side, swipe, or use the overlay controls; the slide counter and Exit button fade away while you present.
+- **Presentation mode** — tap Present and Decks auto-rotates to landscape, full-screen, one slide fitted to your screen, system bars hidden and screen kept awake. Tap the left or right half or swipe to change slides with no controls on screen; press the Android Back button to show the Exit button, slide counter, and previous/next controls, and Back again to hide them.
 - **Continuous slide view** — scroll through the whole presentation in document order.
 - **Zoom and navigation** — pinch to zoom, use zoom buttons, or jump with previous/next controls.
 - **Slide export** — save selected slides as PNG or JPG to `Download/Decks/<Presentation Name>/`.
@@ -48,12 +49,12 @@ Decks is a lightweight Android viewer for local `.pptx` presentations. Open a fi
 - **Recent presentations** — reopen recent files while Android's saved permission remains valid.
 - **Show or hide the app icon** — a Settings toggle controls whether the Decks icon appears on your home screen and app drawer. Hidden Decks still opens from PPTX file taps, where you can turn the icon back on.
 - **Light and dark themes** — switch from the home screen or from Settings.
-- **Developer information** — built-in Settings section with developer, GitHub, portfolio, version, and licence credits.
+- **About and developer information** — built-in Settings sections with the About text, developer name, and GitHub and Portfolio links (no URLs shown on screen).
 - **Offline by design** — the renderer is bundled with the app; presentations are processed on-device.
 
 ## Download and install
 
-1. Tap **Download Decks for Android** above to get the latest `Decks-1.0.0.apk`.
+1. Tap **Download Decks for Android** above to get the latest `Decks-1.0.1.apk`.
 2. Open the downloaded APK on your Android device.
 3. If Android asks, allow your browser or file manager to install apps from that source.
 4. Follow the Android installation prompt, then open Decks or tap any PPTX file.
@@ -65,7 +66,7 @@ Android may show a warning because the app is installed outside the Play Store. 
 - Decks is a native Android Java app hosting a local WebView.
 - The WebView loads only bundled HTML, CSS, JavaScript, and the PPTX renderer from app assets — no CDN, no online converter.
 - Android's Storage Access Framework provides access to the presentation you select; the file is copied to the app cache so the renderer can read it in chunks.
-- Presentation mode clones the current rendered slide into a full-screen stage fitted to the screen, then restores your scroll position, zoom, and slide when you exit.
+- Presentation mode auto-rotates to landscape and clones the current rendered slide into a full-screen stage fitted to the screen; controls stay hidden while you tap or swipe between slides, the Android Back button shows or hides them, and Exit restores your orientation, scroll position, zoom, and slide.
 - The home-screen icon is a launcher activity-alias; Settings enables or disables that alias while the main activity keeps handling PPTX file taps.
 - Image export is handled by Android-native code through MediaStore.
 

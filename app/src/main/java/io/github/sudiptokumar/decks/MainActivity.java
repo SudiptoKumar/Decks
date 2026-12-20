@@ -249,6 +249,9 @@ public class MainActivity extends AppCompatActivity {
         public void setPresentationMode(boolean active) {
             runOnUiThread(() -> {
                 presenting = active;
+                setRequestedOrientation(active
+                        ? ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+                        : ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED);
                 applySystemBars();
             });
         }

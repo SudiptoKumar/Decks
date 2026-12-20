@@ -20,7 +20,7 @@ let isExporting = false;
 let presenting = false;
 let presentIndex = 0;
 let presentSaved = null;
-let presentOverlayTimer = 0;
+let presentControlsVisible = false;
 let presentTouchX = null;
 let presentSuppressClickUntil = 0;
 
@@ -214,10 +214,9 @@ async function changeZoom(delta) {
 
 
 
-function showPresentOverlay() {
-  $('present-overlay').classList.remove('overlay-hidden');
-  clearTimeout(presentOverlayTimer);
-  presentOverlayTimer = setTimeout(() => $('present-overlay').classList.add('overlay-hidden'), 2600);
+function setPresentControls(visible) {
+  presentControlsVisible = visible;
+  $('present-overlay').classList.toggle('overlay-hidden', !visible);
 }
 
 async function renderPresentSlide() {
@@ -258,7 +257,6 @@ async function renderPresentSlide() {
   $('present-counter').textContent = `${presentIndex + 1} / ${slideCount}`;
   $('present-prev').disabled = presentIndex <= 0;
   $('present-next').disabled = presentIndex >= slideCount - 1;
-  showPresentOverlay();
 }
 
 async function enterPresentation() {
@@ -271,15 +269,17 @@ async function enterPresentation() {
   };
   presentIndex = currentSlide;
   presenting = true;
+  setPresentControls(false);
   $('present-mode').classList.remove('hidden');
   if (window.DecksNative.setPresentationMode) window.DecksNative.setPresentationMode(true);
   await renderPresentSlide();
 }
 
-async function movePresent(delta) {
+async function movePresent(delta, keepControls = false) {
   if (!presenting) return;
+  if (!keepControls) setPresentControls(false);
   const target = Math.max(0, Math.min(slideCount - 1, presentIndex + delta));
-  if (target === presentIndex) { showPresentOverlay(); return; }
+  if (target === presentIndex) return;
   presentIndex = target;
   await renderPresentSlide();
 }
@@ -287,7 +287,7 @@ async function movePresent(delta) {
 async function exitPresentation(restore = true) {
   if (!presenting) return;
   presenting = false;
-  clearTimeout(presentOverlayTimer);
+  setPresentControls(false);
   $('present-mode').classList.add('hidden');
   $('present-stage').replaceChildren();
   if (window.DecksNative.setPresentationMode) window.DecksNative.setPresentationMode(false);
@@ -509,15 +509,12 @@ document.querySelectorAll('.format-option').forEach(button => button.addEventLis
   document.querySelectorAll('.format-option').forEach(option => option.classList.toggle('selected', option === button));
 }));
 $('theme-toggle').addEventListener('click', () => applyTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'));
-$('about-open').addEventListener('click', () => $('about-panel').classList.remove('hidden'));
-$('about-close').addEventListener('click', () => $('about-panel').classList.add('hidden'));
 document.querySelectorAll('[data-open-url]').forEach(button => {
   button.addEventListener('click', () => {
     if (window.DecksNative.openUrl) window.DecksNative.openUrl(button.dataset.openUrl);
   });
 });
 $('settings-open').addEventListener('click', openSettings);
-$('settings-open-footer').addEventListener('click', openSettings);
 $('settings-close').addEventListener('click', () => $('settings-panel').classList.add('hidden'));
 $('launcher-toggle').addEventListener('change', event => {
   if (window.DecksNative.setLauncherVisible) window.DecksNative.setLauncherVisible(event.target.checked);
@@ -527,15 +524,12 @@ $('theme-light').addEventListener('click', () => applyTheme('light'));
 $('theme-dark').addEventListener('click', () => applyTheme('dark'));
 $('present-open').addEventListener('click', enterPresentation);
 $('present-exit').addEventListener('click', event => { event.stopPropagation(); exitPresentation(true); });
-$('present-prev').addEventListener('click', event => { event.stopPropagation(); movePresent(-1); });
-$('present-next').addEventListener('click', event => { event.stopPropagation(); movePresent(1); });
+$('present-prev').addEventListener('click', event => { event.stopPropagation(); movePresent(-1, true); });
+$('present-next').addEventListener('click', event => { event.stopPropagation(); movePresent(1, true); });
 $('present-mode').addEventListener('click', event => {
   if (!presenting || Date.now() < presentSuppressClickUntil) return;
   const x = event.clientX / Math.max(1, window.innerWidth);
-  if (x < 0.38) movePresent(-1);
-  else if (x > 0.62) movePresent(1);
-  else if ($('present-overlay').classList.contains('overlay-hidden')) showPresentOverlay();
-  else { clearTimeout(presentOverlayTimer); $('present-overlay').classList.add('overlay-hidden'); }
+  movePresent(x < 0.5 ? -1 : 1);
 });
 $('present-mode').addEventListener('touchstart', event => {
   presentTouchX = event.touches.length === 1 ? event.touches[0].clientX : null;
@@ -555,9 +549,8 @@ window.Decks = {
   openNativeDocument,
   returnHome: showHome,
   handleBack() {
-    if (presenting) { exitPresentation(true); return true; }
+    if (presenting) { setPresentControls(!presentControlsVisible); return true; }
     if (!$('settings-panel').classList.contains('hidden')) { $('settings-panel').classList.add('hidden'); return true; }
-    if (!$('about-panel').classList.contains('hidden')) { $('about-panel').classList.add('hidden'); return true; }
     if (!$('export-panel').classList.contains('hidden')) { $('export-panel').classList.add('hidden'); return true; }
     if (!viewerScreen.classList.contains('hidden')) {
       showHome();

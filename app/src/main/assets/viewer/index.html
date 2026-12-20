@@ -39,7 +39,6 @@
         <div id="recent-files" class="recent-files"><p class="recent-empty">Your opened presentations will appear here.</p></div>
       </section>
     </section>
-    <footer class="home-footer"><span>Decks</span><span class="footer-links"><button id="settings-open-footer" class="footer-about" type="button">Settings</button><button id="about-open" class="footer-about" type="button">About Decks</button></span></footer>
 
     <section id="settings-panel" class="about-panel hidden" aria-label="Settings">
       <div class="about-sheet settings-sheet">
@@ -57,30 +56,22 @@
             <button id="theme-dark" class="theme-option" type="button">Dark</button>
           </span>
         </div>
+        <div class="developer-box about-box">
+          <span class="about-kicker">ABOUT</span>
+          <strong class="developer-name">Small by design.</strong>
+          <p class="about-text">Decks is a lightweight PowerPoint viewer for Android. Open local .pptx files, read slides in a continuous view, present full screen, and export selected slides as PNG or JPG.</p>
+          <p class="about-text">Presentations are processed on your device. Decks does not require an account or upload your files to a server.</p>
+          <p class="about-text">Developed by <strong>Sudipto Kumar (Karn)</strong>.</p>
+        </div>
         <div class="developer-box">
           <span class="about-kicker">DEVELOPER</span>
           <strong class="developer-name">Sudipto Kumar (Karn)</strong>
-          <button class="about-repo" type="button" data-open-url="profile"><span>GitHub · github.com/SudiptoKumar</span><span>↗</span></button>
-          <button class="about-repo" type="button" data-open-url="portfolio"><span>Portfolio · sudiptokumar.vercel.app</span><span>↗</span></button>
-          <button class="about-repo" type="button" data-open-url="github"><span>Decks source code</span><span>↗</span></button>
-          <span class="about-version">Decks 1.0.0 · Android</span>
-          <p class="credits-note">Open source: original viewer code under the MIT License; PPTX rendering by @aiden0z/pptx-renderer under Apache License 2.0. Full notices are in the source repository.</p>
+          <button class="about-repo" type="button" data-open-url="profile"><span>GitHub</span><span>↗</span></button>
+          <button class="about-repo" type="button" data-open-url="portfolio"><span>Portfolio</span><span>↗</span></button>
         </div>
       </div>
     </section>
 
-    <section id="about-panel" class="about-panel hidden" aria-label="About Decks">
-      <div class="about-sheet">
-        <div class="about-top"><span class="about-kicker">ABOUT</span><button id="about-close" class="icon-button" type="button" aria-label="Close about section"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div>
-        <h2>Small by design.</h2>
-        <p>Decks is a lightweight PowerPoint viewer for Android. Open local .pptx files, read slides in a continuous view, present full screen, and export selected slides as PNG or JPG.</p>
-        <p>Presentations are processed on your device. Decks does not require an account or upload your files to a server.</p>
-        <p>Developed by <strong>Sudipto Kumar (Karn)</strong>.</p>
-        <button class="about-repo" type="button" data-open-url="github"><span>View project on GitHub</span><span>↗</span></button>
-        <button class="about-repo" type="button" data-open-url="portfolio"><span>Developer portfolio</span><span>↗</span></button>
-        <span class="about-version">Decks 1.0.0 · Android</span>
-      </div>
-    </section>
   </main>
 
   <main id="viewer-screen" class="screen viewer-screen hidden">
@@ -115,7 +106,7 @@
     </section>
     <section id="present-mode" class="present-mode hidden" aria-label="Presentation mode">
       <div id="present-stage" class="present-stage"></div>
-      <div id="present-overlay" class="present-overlay">
+      <div id="present-overlay" class="present-overlay overlay-hidden">
         <button id="present-exit" class="present-exit" type="button" aria-label="Exit presentation">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg><span>Exit</span>
         </button>

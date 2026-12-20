@@ -26,10 +26,10 @@ jobs:
       - name: Prepare APK
         run: |
           mkdir -p dist
-          cp app/build/outputs/apk/release/*.apk dist/Decks-1.0.0.apk
+          cp app/build/outputs/apk/release/*.apk dist/Decks-1.0.1.apk
           ls -lh dist/
-          sha256sum dist/Decks-1.0.0.apk
+          sha256sum dist/Decks-1.0.1.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: Decks-1.0.0-apk
-          path: dist/Decks-1.0.0.apk
+          name: Decks-1.0.1-apk
+          path: dist/Decks-1.0.1.apk
