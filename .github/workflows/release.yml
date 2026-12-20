@@ -6,7 +6,7 @@ on:
       tag:
         description: "Release tag"
         required: true
-        default: "v1.0.2"
+        default: "v1.0.3"
   push:
     tags:
       - "v*"
@@ -26,25 +26,46 @@ jobs:
           cache: gradle
       - name: Check viewer JavaScript
         run: node --check app/src/main/assets/viewer/viewer.js
+      - name: Restore signing key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ] || [ -z "$KEYSTORE_PASSWORD" ] || [ -z "$KEY_ALIAS" ] || [ -z "$KEY_PASSWORD" ]; then
+            echo "::error::Release signing secrets are missing; refusing to fall back to a debug key."
+            exit 1
+          fi
+          umask 077
+          printf '%s' "$KEYSTORE_BASE64" | base64 -d > release.p12
+          cat > release.properties << EOF
+          storeFile=release.p12
+          storePassword=$KEYSTORE_PASSWORD
+          keyAlias=$KEY_ALIAS
+          keyPassword=$KEY_PASSWORD
+          EOF
       - name: Build APK
         run: bash gradlew :app:assembleRelease --stacktrace
       - name: Prepare APK
         run: |
           mkdir -p dist
-          cp app/build/outputs/apk/release/*.apk dist/Decks-1.0.2.apk
+          cp app/build/outputs/apk/release/*.apk dist/Decks-1.0.3.apk
           ls -lh dist/
-          sha256sum dist/Decks-1.0.2.apk
+          sha256sum dist/Decks-1.0.3.apk
       - name: Publish GitHub Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG: ${{ inputs.tag || github.ref_name }}
         run: |
           cat > release-notes.md << 'NOTES'
-          ## Decks 1.0.2 — test candidate
+          ## Decks 1.0.3 — permanent signing fix
 
           A lightweight, offline PowerPoint viewer for Android. Install the APK, then open Decks or tap any PPTX file and choose **Decks**.
 
           - Developer name shown as Sudipto Kumar in Settings About and Developer
+          - Signed with a permanent release key, so future updates install over this version normally
+          - **Updating from 1.0.2 or older: uninstall the old Decks once, then install 1.0.3** (older builds used a temporary key that Android will not update over)
           - Continuous slide view with zoom and previous/next navigation
           - **Presentation mode**: Present auto-rotates to landscape; tap or swipe to change slides with controls hidden, Android Back shows Exit, slide counter, and previous/next controls
           - Export selected slides as PNG or JPG images, or as a full-slide PDF (complete slide per page, nothing cropped) to Downloads/Decks/<Presentation Name>.pdf
@@ -56,13 +77,13 @@ jobs:
           This is a test candidate. Please test opening a PPTX file, presentation mode, export, and the show/hide icon setting on your phone, and report with screenshots.
           NOTES
           if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" dist/Decks-1.0.2.apk --clobber
+            gh release upload "$TAG" dist/Decks-1.0.3.apk --clobber
           else
-            gh release create "$TAG" dist/Decks-1.0.2.apk \
-              --title "Decks 1.0.2" \
+            gh release create "$TAG" dist/Decks-1.0.3.apk \
+              --title "Decks 1.0.3" \
               --notes-file release-notes.md
           fi
       - uses: actions/upload-artifact@v4
         with:
-          name: Decks-1.0.2-apk
-          path: dist/Decks-1.0.2.apk
+          name: Decks-1.0.3-apk
+          path: dist/Decks-1.0.3.apk

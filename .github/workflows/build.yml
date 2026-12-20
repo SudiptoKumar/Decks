@@ -21,15 +21,34 @@ jobs:
           cache: gradle
       - name: Check viewer JavaScript
         run: node --check app/src/main/assets/viewer/viewer.js
+      - name: Restore signing key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ] || [ -z "$KEYSTORE_PASSWORD" ] || [ -z "$KEY_ALIAS" ] || [ -z "$KEY_PASSWORD" ]; then
+            echo "::error::Release signing secrets are missing; refusing to fall back to a debug key."
+            exit 1
+          fi
+          umask 077
+          printf '%s' "$KEYSTORE_BASE64" | base64 -d > release.p12
+          cat > release.properties << EOF
+          storeFile=release.p12
+          storePassword=$KEYSTORE_PASSWORD
+          keyAlias=$KEY_ALIAS
+          keyPassword=$KEY_PASSWORD
+          EOF
       - name: Build APK
         run: bash gradlew :app:assembleRelease --stacktrace
       - name: Prepare APK
         run: |
           mkdir -p dist
-          cp app/build/outputs/apk/release/*.apk dist/Decks-1.0.2.apk
+          cp app/build/outputs/apk/release/*.apk dist/Decks-1.0.3.apk
           ls -lh dist/
-          sha256sum dist/Decks-1.0.2.apk
+          sha256sum dist/Decks-1.0.3.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: Decks-1.0.2-apk
-          path: dist/Decks-1.0.2.apk
+          name: Decks-1.0.3-apk
+          path: dist/Decks-1.0.3.apk

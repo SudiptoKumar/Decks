@@ -41,6 +41,7 @@ android {
                 storePassword = keystoreProps["storePassword"] as String
                 keyAlias = keystoreProps["keyAlias"] as String
                 keyPassword = keystoreProps["keyPassword"] as String
+                storeType = "PKCS12"
             }
         }
     }
@@ -49,8 +50,8 @@ android {
         applicationId = "io.github.sudiptokumar.decks"
         minSdk = 26 
         targetSdk = 36  
-        versionCode = 3
-        versionName = "1.0.2"
+        versionCode = 4
+        versionName = "1.0.3"
         
         vectorDrawables { 
             useSupportLibrary = true

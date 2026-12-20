@@ -9,14 +9,14 @@
 Decks is a lightweight Android viewer for local `.pptx` presentations. Open a file, read slides in a continuous view, present full screen with tap or swipe, and export slides as images or a full-slide PDF. Everything happens on your device: no account, no cloud upload, no internet required.
 
 <p>
-  <a href="https://github.com/SudiptoKumar/Decks/releases/latest/download/Decks-1.0.2.apk"><strong>Download Decks for Android</strong></a>
+  <a href="https://github.com/SudiptoKumar/Decks/releases/latest/download/Decks-1.0.3.apk"><strong>Download Decks for Android</strong></a>
   &nbsp;·&nbsp;
   <a href="https://github.com/SudiptoKumar/Decks/releases">All releases</a>
   &nbsp;·&nbsp;
   <a href="https://github.com/SudiptoKumar/Decks/issues">Report a bug</a>
 </p>
 
-<a href="https://github.com/SudiptoKumar/Decks/releases/latest/download/Decks-1.0.2.apk"><img alt="Download APK" src="https://img.shields.io/badge/Download-Android%20APK-B95230?style=for-the-badge&logo=android&logoColor=white"></a>
+<a href="https://github.com/SudiptoKumar/Decks/releases/latest/download/Decks-1.0.3.apk"><img alt="Download APK" src="https://img.shields.io/badge/Download-Android%20APK-B95230?style=for-the-badge&logo=android&logoColor=white"></a>
 <a href="https://github.com/SudiptoKumar/Decks/blob/main/LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/License-MIT-22251F?style=for-the-badge"></a>
 <img alt="Platform: Android" src="https://img.shields.io/badge/Platform-Android-22251F?style=for-the-badge&logo=android&logoColor=white">
 <img alt="Offline" src="https://img.shields.io/badge/Offline-No%20account%20needed-22251F?style=for-the-badge">
@@ -54,12 +54,14 @@ Decks is a lightweight Android viewer for local `.pptx` presentations. Open a fi
 
 ## Download and install
 
-1. Tap **Download Decks for Android** above to get the latest `Decks-1.0.2.apk`.
+1. Tap **Download Decks for Android** above to get the latest `Decks-1.0.3.apk`.
 2. Open the downloaded APK on your Android device.
 3. If Android asks, allow your browser or file manager to install apps from that source.
 4. Follow the Android installation prompt, then open Decks or tap any PPTX file.
 
 Android may show a warning because the app is installed outside the Play Store. Only install APKs published by this repository.
+
+**Updating from 1.0.2 or older:** uninstall the old Decks once, then install 1.0.3. Older builds were signed with a temporary key, so Android refuses to update over them ("package conflicts with an existing package"). From 1.0.3 onward Decks is signed with one permanent release key, and future updates install over the previous version normally.
 
 ## How it works
 

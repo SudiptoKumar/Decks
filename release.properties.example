@@ -1,6 +1,6 @@
 # Copy to release.properties locally and replace each value.
 # Do not commit release.properties or the referenced signing key.
-storeFile=release.keystore
+storeFile=release.p12
 storePassword=REPLACE_WITH_LOCAL_SECRET
 keyAlias=REPLACE_WITH_LOCAL_ALIAS
 keyPassword=REPLACE_WITH_LOCAL_SECRET
