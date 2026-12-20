@@ -9,14 +9,14 @@
 Decks is a lightweight Android viewer for local `.pptx` presentations. Open a file, read slides in a continuous view, present full screen with tap or swipe, and export slides as images or a full-slide PDF. Everything happens on your device: no account, no cloud upload, no internet required.
 
 <p>
-  <a href="https://github.com/SudiptoKumar/Decks/releases/latest/download/Decks-1.0.1.apk"><strong>Download Decks for Android</strong></a>
+  <a href="https://github.com/SudiptoKumar/Decks/releases/latest/download/Decks-1.0.2.apk"><strong>Download Decks for Android</strong></a>
   &nbsp;·&nbsp;
   <a href="https://github.com/SudiptoKumar/Decks/releases">All releases</a>
   &nbsp;·&nbsp;
   <a href="https://github.com/SudiptoKumar/Decks/issues">Report a bug</a>
 </p>
 
-<a href="https://github.com/SudiptoKumar/Decks/releases/latest/download/Decks-1.0.1.apk"><img alt="Download APK" src="https://img.shields.io/badge/Download-Android%20APK-B95230?style=for-the-badge&logo=android&logoColor=white"></a>
+<a href="https://github.com/SudiptoKumar/Decks/releases/latest/download/Decks-1.0.2.apk"><img alt="Download APK" src="https://img.shields.io/badge/Download-Android%20APK-B95230?style=for-the-badge&logo=android&logoColor=white"></a>
 <a href="https://github.com/SudiptoKumar/Decks/blob/main/LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/License-MIT-22251F?style=for-the-badge"></a>
 <img alt="Platform: Android" src="https://img.shields.io/badge/Platform-Android-22251F?style=for-the-badge&logo=android&logoColor=white">
 <img alt="Offline" src="https://img.shields.io/badge/Offline-No%20account%20needed-22251F?style=for-the-badge">
@@ -29,15 +29,15 @@ Decks is a lightweight Android viewer for local `.pptx` presentations. Open a fi
 
 <table>
   <tr>
-    <td align="center"><img src="screenshots/home.png" alt="Decks home screen" width="100%"><br><sub>Home</sub></td>
-    <td align="center"><img src="screenshots/viewer.png" alt="Decks slide viewer" width="100%"><br><sub>Slide viewer</sub></td>
+    <td align="center"><img src="screenshots/home.jpg" alt="Decks home screen on a real device, dark theme, with a recently opened presentation" width="100%"><br><sub>Home</sub></td>
+    <td align="center"><img src="screenshots/viewer.jpg" alt="Decks slide viewer on a real device showing slides 7 to 9 of 19 with Present, Export, and Open controls" width="100%"><br><sub>Slide viewer</sub></td>
     <td align="center"><img src="screenshots/settings.png" alt="Decks settings, About, and developer information" width="100%"><br><sub>Settings</sub></td>
   </tr>
 </table>
 
 <p align="center"><img src="screenshots/present.png" alt="Decks presentation mode in landscape with controls hidden" width="100%"><br><sub>Presentation mode — landscape, controls hidden until Back is pressed</sub></p>
 
-<sub>Screenshots show the Decks interface with a sample presentation.</sub>
+<sub>Home and slide viewer are real device screenshots; Settings and presentation mode show the Decks interface with a sample presentation.</sub>
 
 ## Features
 
@@ -54,7 +54,7 @@ Decks is a lightweight Android viewer for local `.pptx` presentations. Open a fi
 
 ## Download and install
 
-1. Tap **Download Decks for Android** above to get the latest `Decks-1.0.1.apk`.
+1. Tap **Download Decks for Android** above to get the latest `Decks-1.0.2.apk`.
 2. Open the downloaded APK on your Android device.
 3. If Android asks, allow your browser or file manager to install apps from that source.
 4. Follow the Android installation prompt, then open Decks or tap any PPTX file.
@@ -142,7 +142,7 @@ Bug reports, reproduction steps, and focused pull requests are welcome. See [`CO
 
 ## Author
 
-**Sudipto Kumar (Karn)**
+**Sudipto Kumar**
 
 - GitHub: [github.com/SudiptoKumar](https://github.com/SudiptoKumar)
 - Portfolio: [sudiptokumar.vercel.app](https://sudiptokumar.vercel.app)
